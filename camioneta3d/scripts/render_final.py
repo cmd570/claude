@@ -22,27 +22,34 @@ SHOTS = {
     # se leian como franjas pintadas) u 'off'; pol: factor del reflejo de los vidrios (polarizador:
     # el parabrisas reflejaba el banco cenital y salia blanco); refl_hi: brillo de la pared alta en
     # los reflejos (studio._mat_cyc); ts_k: factor de la tira suave
+    # heroe: los accesorios tampoco reflejan la tira suave (la mica de la barra LED quedaba lavada) y las
+    # tablas de rescate van al 65 % (de frente al relleno se lavaban a salmon, dE00 8; asi 3)
     'heroe': dict(heading=-128.0, obj=(0.15, 0.0, 0.92), alt=1.25, lens=45, fill=0.90, vc=0.46, strips='soft',
-                  ts_excl='Vidrios,Luces'),
+                  ts_excl='Vidrios,Luces,Accesorios', board_k=0.65),
     # el parabrisas queda a ~56 grados de la camara (angulo de Brewster del vidrio): un polarizador
     # real borra casi todo el reflejo del banco cenital y deja ver el interior. Sin tiras: de frente,
     # cualquier tira lateral se refleja en el canto de los guardabarros como una raya blanca junto a
     # los faros (se lee como un hueco al fondo blanco); las letras se leen igual porque su aluminio
     # satinado tiene algo de difuso (materials.py)
+    # cen_excl: el banco cenital no se refleja en la carroceria (la nariz curva del capo de la version 2 lo
+    # reflejaba entero: franja blanca sobre una mascara negra); el parabrisas si (sin el se ve negro)
     'frontal': dict(heading=-90.0, obj=(0.0, 0.0, 1.00), alt=0.95, lens=55, fill=0.82, vc=0.46, strips='off',
-                    pol=0.06),
+                    pol=0.06, cen_excl='Carroceria'),
     'trasera34': dict(heading=130.0, obj=(-0.35, 0.0, 0.95), alt=1.45, lens=45, fill=0.90, vc=0.46,
                       strips='soft'),
     # perfil: la tira al 70 % (al 100 % la linea de cintura quedaba blanca quemada y borraba el borde
-    # de las ventanas)
-    'perfil': dict(heading=180.0, obj=(-0.12, 0.0, 0.98), alt=1.05, lens=50, fill=0.93, vc=0.46, strips='soft',
+    # de las ventanas); fill 0,90 (con 0,93 los margenes eran de 38-41 px); sin el banco cenital en la
+    # carroceria (el canto de arriba del capo y el techo se fundian con el fondo blanco)
+    'perfil': dict(heading=180.0, obj=(-0.12, 0.0, 0.98), alt=1.05, lens=50, fill=0.90, vc=0.46, strips='soft',
+                   cen_excl='Carroceria',
                    ts_k=0.7),
     'rueda': dict(heading=-155.0, obj=(XF, TRACK_F / 2, 0.50), dist=3.2, alt=0.55, lens=55, strips='soft'),
     # acercamiento del frente: faro, parrilla con el nombre completo, neblinero y ganchos. El costado
     # se ve casi rasante y reflejaba la pared baja como plata (refl_k bajo, como una bandera negra
     # al costado); la tira dura baja dibujaba dos medialunas en el guardabarros (tira suave). El
     # parabrisas queda a ~60 grados, cerca del angulo de Brewster: polarizador como en el frontal.
-    'faro': dict(heading=-112.0, obj=(2.70, 0.52, 1.18), dist=3.30, alt=1.30, lens=55, pol=0.06,
+    # (a 3,30 m el gancho de arrastre lejano quedaba cortado por el borde izquierdo)
+    'faro': dict(heading=-112.0, obj=(2.70, 0.52, 1.18), dist=3.55, alt=1.30, lens=55, pol=0.06,
                  strips='soft', refl_k=0.10),
     'cola': dict(heading=148.0, obj=(-3.00, 0.80, 1.12), dist=3.0, alt=1.30, lens=55, strips='soft'),
 }
@@ -54,6 +61,7 @@ def car_objects():
 
 
 _PTS = None
+_NOCHE = [False]     # main() lo fija: algunos retoques por toma son solo del estudio blanco
 
 
 def car_points(objs, target=60000):
@@ -179,6 +187,32 @@ def set_shot_look(shot, pol=None, refl_k=None, refl_hi=None, strips=None):
                 coll.objects.link(ob)
         for co in coll.collection_objects:
             co.light_linking.link_state = 'EXCLUDE'
+    # tablas de rescate (solo en el estudio blanco: de noche ya salen oscuras)
+    m = bpy.data.materials.get('Plastico naranja')
+    b = m.node_tree.nodes.get('Principled BSDF') if m is not None else None
+    if b is not None:
+        if 'board' not in _LOOK0:
+            _LOOK0['board'] = tuple(b.inputs['Base Color'].default_value)
+        k = 1.0 if _NOCHE[0] else S.get('board_k', 1.0)
+        c0 = _LOOK0['board']
+        b.inputs['Base Color'].default_value = (c0[0] * k, c0[1] * k, c0[2] * k, 1.0)
+    # banco cenital excluido de algunos objetos (light linking)
+    cen = bpy.data.objects.get('Cenital')
+    if cen is not None:
+        want = [n for n in S.get('cen_excl', '').split(',') if n and bpy.data.objects.get(n) is not None]
+        if want:
+            coll = bpy.data.collections.get('SinCenital') or bpy.data.collections.new('SinCenital')
+            for ob in list(coll.objects):
+                if ob.name not in want:
+                    coll.objects.unlink(ob)
+            for name in want:
+                if name not in coll.objects:
+                    coll.objects.link(bpy.data.objects[name])
+            cen.light_linking.receiver_collection = coll
+            for co in coll.collection_objects:
+                co.light_linking.link_state = 'EXCLUDE'
+        else:
+            cen.light_linking.receiver_collection = None
     pol = S.get('pol', 1.0) if pol is None else pol
     for name in GLASS:
         m = bpy.data.materials.get(name)
@@ -235,6 +269,7 @@ def main():
                          'lista para abrir en Blender y renderizar con F12; la carpeta no se usa')
     a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
     bpy.ops.wm.open_mainfile(filepath=a.blend)
+    _NOCHE[0] = a.noche
     sc = bpy.context.scene
     objs = car_objects()
     if a.luces is not None:
@@ -246,10 +281,13 @@ def main():
                 if b is not None:
                     b.inputs['Emission Strength'].default_value = base[m.name] * a.luces
     if a.barra is not None:
-        m = bpy.data.materials.get('LED barra')
-        b = m.node_tree.nodes.get('Principled BSDF') if m and m.node_tree else None
-        if b is not None:
-            b.inputs['Emission Strength'].default_value = 40.0 * a.barra
+        # chips de la barra y de los focos auxiliares; en los focos tambien brilla la copa entera (con
+        # solo el chip de 5,6 mm se veian apagados). COPA_K ajusta la copa en pruebas
+        for name, base in (('LED barra', 40.0), ('Copa foco', float(os.environ.get('COPA_K', 6.0)))):
+            m = bpy.data.materials.get(name)
+            b = m.node_tree.nodes.get('Principled BSDF') if m and m.node_tree else None
+            if b is not None:
+                b.inputs['Emission Strength'].default_value = base * a.barra
     if a.paint:
         v = [float(t) for t in a.paint.split(',')]
         b = bpy.data.materials['Pintura'].node_tree.nodes.get('Principled BSDF')

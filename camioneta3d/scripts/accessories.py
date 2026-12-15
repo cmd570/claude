@@ -318,19 +318,23 @@ def ditch_light(md, mi, side=1):
         _bolt(md, mi, c + sl * 0.050 * lat, sl * lat, r=0.0085, mat='bolt_dark')
     # cuerpo del cubo con aletas atras
     fr = (c, lat, up, f)
-    slab(md, rounded_rect(0.076, 0.076, 0.012, n_corner=6), fr, -0.050, 0.004, mi['black'], bevel=0.004)
+    # (la caja termina detras del fondo de las copas: cerrada hasta el bisel, su cara de adelante tapaba
+    # copas y LED y el foco se veia apagado de noche) y un marco abierto entre el fondo y el bisel
+    slab(md, rounded_rect(0.076, 0.076, 0.012, n_corner=6), fr, -0.050, -0.012, mi['black'], bevel=0.004)
+    ring_slab(md, rounded_rect(0.076, 0.076, 0.012, n_corner=6), [rounded_rect(0.062, 0.062, 0.007, n_corner=6)],
+              fr, -0.0125, 0.004, mi['black'], bevel=0.0015)
     for a in np.linspace(-0.027, 0.027, 6):
         slab(md, rounded_rect(0.066, 0.0035, 0.0015, n_corner=2, center=(0.0, a)), fr, -0.062, -0.049,
              mi['black'])
     # bisel delantero, fondo cromado oscuro, 4 copas con LED y mica
     ring_slab(md, rounded_rect(0.074, 0.074, 0.011, n_corner=6), [rounded_rect(0.060, 0.060, 0.007, n_corner=6)],
               fr, 0.004, 0.009, mi['black_gloss'], bevel=0.0015)
-    slab(md, rounded_rect(0.062, 0.062, 0.007, n_corner=6), fr, -0.010, -0.008, mi['chrome_dark'])
+    slab(md, rounded_rect(0.0615, 0.0615, 0.007, n_corner=6), fr, -0.010, -0.008, mi['chrome_dark'])
     for du in (-0.0148, 0.0148):
         for dv in (-0.0148, 0.0148):
             cc = c + du * lat + dv * up - 0.008 * f
             revolve_local(md, [(0.0138, 0.0120), (0.0115, 0.0075), (0.0078, 0.0030), (0.0036, 0.0006),
-                               (0.0, 0.0)], cc, f, mi['chrome'], n=24, flip=True)
+                               (0.0, 0.0)], cc, f, mi['cup_lit'], n=24, flip=True)
             revolve_local(md, [(0.0, 0.0016), (0.0028, 0.0016), (0.0028, 0.0004), (0.0, 0.0004)], cc, f,
                           mi['led_bar'], n=12, flip=True)
     slab(md, rounded_rect(0.061, 0.061, 0.007, n_corner=6), fr, 0.0055, 0.0060, mi['lens'])
@@ -352,6 +356,9 @@ def _bar(md, mi, p0, p1, up, sec=TUBE, mat='black'):
     tube(md, path, np.tile(np.asarray(up, float), (6, 1)), sec, mi[mat])
 
 
+TW_H = 0.056     # alto de las torres de montaje de la parrilla (sobre su placa de 10 mm)
+
+
 def bed_rack(md, mi):
     zr = Z_RAIL - 0.002
     X = np.array([1.0, 0, 0])
@@ -360,13 +367,22 @@ def bed_rack(md, mi):
     for x in (RK_XF, RK_XR):
         for s in (1, -1):
             y = s * RK_Y
-            # pata
-            _bar(md, mi, (x, y, zr + 0.010), (x, y, RK_Z + 0.020), X)
-            # pie con dos pernos sobre el riel
-            slab(md, rounded_rect(0.110, 0.070, 0.010, n_corner=5), (np.array([x, y, zr]), X, Y, Z), 0.0, 0.010,
+            # torre de montaje (como las de las parrillas comerciales): placa con dos pernos sobre el riel,
+            # cuerpo de 56 mm de alto con tapa escalonada y perno de la mordaza por fuera. Con un pie
+            # plano, en la cola el portalon tapaba el apoyo y la pata se veia flotando
+            zt = zr + 0.010 + TW_H                    # tope de la torre
+            slab(md, rounded_rect(0.124, 0.070, 0.010, n_corner=5), (np.array([x, y, zr]), X, Y, Z), 0.0, 0.010,
                  mi['black'], bevel=0.002)
-            for dx in (-0.038, 0.038):
+            for dx in (-0.050, 0.050):
                 _bolt(md, mi, np.array([x + dx, y, zr + 0.010]), Z, r=0.0055, mat='bolt_dark')
+            slab(md, rounded_rect(0.076, 0.058, 0.012, n_corner=6), (np.array([x, y, zr + 0.010]), X, Y, Z), 0.0,
+                 TW_H - 0.006, mi['black'], bevel=0.004)
+            slab(md, rounded_rect(0.062, 0.050, 0.010, n_corner=6), (np.array([x, y, zt - 0.006]), X, Y, Z),
+                 -0.001, 0.006, mi['black'], bevel=0.003)
+            _bolt(md, mi, np.array([x, y + s * 0.029, zr + 0.010 + 0.45 * TW_H]), s * Y, r=0.0060,
+                  mat='bolt_dark')
+            # pata
+            _bar(md, mi, (x, y, zt - 0.004), (x, y, RK_Z + 0.020), X)
             # escuadras (cartelas) en la union pata / riel de arriba, en el plano del costado
             sx = 1.0 if x == RK_XR else -1.0          # la cartela va hacia el centro de la parrilla
             tri = np.array([(0.0, -0.020), (0.0, -0.110), (sx * 0.090, -0.020)])
@@ -403,12 +419,12 @@ def recovery_board(md, mi, center, L=1.150, W=0.320, side=1):
     fr = (c, X, Z, N)
     slots = [rounded_rect(0.165, 0.046, 0.0229, n_corner=8, center=(sx * (L / 2 - 0.100), 0.0)) for sx in (-1, 1)]
     outer = rounded_rect(L, W, 0.045, n_corner=10)
-    ring_slab(md, outer, slots, fr, 0.0, 0.009, mi['orange'], bevel=0.002, hole_bevel=0.003)
+    ring_slab(md, outer, slots, fr, 0.0, 0.009, mi['board'], bevel=0.002, hole_bevel=0.003)
     inner = rounded_rect(L - 0.040, W - 0.040, 0.028, n_corner=10)
-    ring_slab(md, outer, [inner], fr, 0.009, 0.036, mi['orange'], bevel=0.005, hole_bevel=0.003)
+    ring_slab(md, outer, [inner], fr, 0.009, 0.036, mi['board'], bevel=0.005, hole_bevel=0.003)
     # bordes de las asas (aro alzado alrededor de cada ranura)
     for sl in slots:
-        ring_slab(md, sl + 0.010 * _outward(sl) * 1.0, [sl], fr, 0.009, 0.030, mi['orange'], bevel=0.004,
+        ring_slab(md, sl + 0.010 * _outward(sl) * 1.0, [sl], fr, 0.009, 0.030, mi['board'], bevel=0.004,
                   hole_bevel=0.003)
     # nervios en V (chevron) con dientes: banda central, sin tocar las asas
     for xc in np.arange(-L / 2 + 0.215, L / 2 - 0.210, 0.070):
@@ -417,7 +433,7 @@ def recovery_board(md, mi, center, L=1.150, W=0.320, side=1):
         P3 = c[None] + V2[:, 0:1] * X + V2[:, 1:2] * Z + 0.009 * N
         # tube: primer eje de la seccion = normal de la tabla (alto del nervio)
         sec = rounded_rect(0.042, 0.011, 0.004, n_corner=3, center=(0.0, 0.0))
-        tube(md, P3, np.tile(N, (len(P3), 1)), sec, mi['orange'])
+        tube(md, P3, np.tile(N, (len(P3), 1)), sec, mi['board'])
     # pasadores de montaje con perilla negra (a 1/4 del largo desde cada punta)
     for sx in (-1, 1):
         p = c + sx * 0.300 * X

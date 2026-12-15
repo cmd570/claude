@@ -142,6 +142,29 @@ def tailgate_details(md, R, Mt, text='TECHNICAL'):
     return w
 
 
+def tailgate_cap(md, R, Mt):
+    """Tapa de plastico negro texturado sobre el canto de arriba del portalon (como las de las
+    camionetas de trabajo): envuelve la esquina de arriba y el canto inclinado y se dobla hacia la
+    caja. Sin ella el canto (pintura) reflejaba la parte alta de la tira suave y en la cola quedaba
+    blanco como el fondo: el poste trasero de la parrilla de carga se veia flotando sobre el portalon.
+    Mt: maestra del portalon (body_bed.tailgate)."""
+    from geo import grid_with_rolls, roll_profile
+    T = 0.0025                                     # separacion de la pintura (espesor de la tapa)
+    yl = 0.792 - GAP / 2 - ROLL_R - 0.004          # 4 mm adentro de los cantos laterales del portalon
+    v_lo = Mt.v_at(0.0, 2, 1.421, (6.0, 8.5))      # 8 mm sobre la cuenca de la manilla (tope a 1,413)
+    v_hi = 9.0                                     # canto de arriba (Z_RAIL), donde el portalon se dobla
+    vv = Mt.v[(Mt.v > v_lo + 1e-6) & (Mt.v < v_hi - 1e-6)]
+    lv = np.concatenate([[v_lo], vv, [v_hi]])
+    ys = np.linspace(-yl, yl, 200)
+    Y, V = np.meshgrid(ys, lv, indexing='ij')
+    N = Mt.normal(Y, V)
+    P = Mt.eval(Y, V) + T * N
+    close = roll_profile(0.0012, 90.0, T + 0.0006, 3)          # los bordes bajan hasta la pintura
+    rolls = {'b0': close, 'a0': close, 'a1': close,
+             'b1': roll_profile(0.003 + T, 95.0, 0.020, 5)}     # concentrico con el doblez del portalon
+    grid_with_rolls(P, N, rolls, md, R['black'])
+
+
 def plate(md, R, P, eu, ez, N, w=0.360, h=0.130):
     fr = rounded_rect(w + 0.016, h + 0.016, 0.010, n_corner=5)
     slab(md, fr, (P - 0.006 * N, eu, ez, N), 0.0, 0.006, R['black_gloss'], bevel=0.0015)

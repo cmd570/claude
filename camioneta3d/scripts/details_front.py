@@ -171,7 +171,7 @@ def _lid_band(curve, t0, t1, d0, d1, side, n=120):
 
 
 def headlight_internals(md, mi, side=1):
-    """Faro con forma de ojo: "esclerotica" de aluminio claro (de cromo oscuro la cara se leia como
+    """Faro con forma de ojo: "esclerotica" de plata satinada (de cromo oscuro la cara se leia como
     una pared negra), iris (proyector con aro de cromo oscuro y
     lente), guia de luz diurna a lo largo del parpado superior y el intermitente ambar en el
     parpado inferior, hacia la esquina exterior.
@@ -179,7 +179,8 @@ def headlight_internals(md, mi, side=1):
     F = fc.get()
     s = side
     uc, zc = EYE_IRIS
-    # 1) placa interior de cromo a 30 mm de la cara, con el hueco del proyector
+    # 1) placa interior (el blanco del ojo, plata satinada 'eye_white') a 30 mm de la cara, con el hueco
+    #    del proyector
     L = fc.headlight_region(side, inset=fc.GAP / 2 + 0.004)
     th = np.linspace(0, 2 * np.pi, 96, endpoint=False)
     rh = 0.047
@@ -189,7 +190,7 @@ def headlight_internals(md, mi, side=1):
     def SNb(u, z):
         P, N = F.SN(u, z)
         return P - 0.030 * N, N
-    surface_region(SNb, L, [hole], md, mi['alu'], spacing=(0.005, 0.005), margin=0.45)
+    surface_region(SNb, L, [hole], md, mi['eye_white'], spacing=(0.005, 0.005), margin=0.45)
     # 2) iris: aro conico de cromo oscuro, cuerpo negro, anillo cromado fino, lente y fondo
     P, N, eu, ez = face_frame(s * uc, zc, depth=0.0)
     c = P - 0.030 * N
@@ -472,7 +473,11 @@ def tow_hook(md, mi, side=1):
 def license_plate(md, mi, text='TECHNICAL WORK', w=0.360, h=0.130):
     P, N, nout = bumper_point(0.0, 0.786)
     eu = normalize(np.cross([0, 0, 1.0], N))
-    ez = np.array([0, 0, 1.0])
+    # en el plano de la cara de arriba del parachoques, que se inclina ~10 grados hacia adelante al
+    # bajar: vertical, el borde de abajo de la patente quedaba "mordido" por el parachoques
+    ez = normalize(np.cross(N, eu))
+    if ez[2] < 0:
+        ez = -ez
     P = P + 0.010 * N
     frame = rounded_rect(w + 0.016, h + 0.016, 0.010, n_corner=5)
     slab(md, frame, (P - 0.006 * N, eu, ez, N), 0.0, 0.006, mi['black_gloss'], bevel=0.0015)

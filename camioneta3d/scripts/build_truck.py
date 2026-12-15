@@ -97,6 +97,7 @@ def build(clay=False, lights=0.0, paint_color=None, text='TECHNICAL'):
     dfr.skid_bolts(det, R)
     dfr.license_plate(det, R)
     fe.rear_bumper(blk, R['black'])
+    drr.tailgate_cap(blk, R, Mt)
     log('frente (panal: %d celdas, letras %.2f m)' % (nh, w))
     # --- accesorios ---
     accs = MeshData()

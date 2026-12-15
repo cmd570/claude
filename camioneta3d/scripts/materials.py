@@ -93,6 +93,13 @@ def simple(name, base, rough=0.5, metal=0.0, coat=0.0, coat_rough=0.03, spec=0.5
     return m
 
 
+def glowing(name, base, emit_color, rough=0.1, metal=0.0, strength=0.0):
+    """Superficie normal que ademas emite cuando se enciende (Emission Strength en tiempo de render)."""
+    m = simple(name, base, rough=rough, metal=metal)
+    bl.setp(bl.principled(m), emit=emit_color, emit_s=strength)
+    return m
+
+
 def thin_glass(name, tint=(0.85, 0.9, 0.88), f0=0.045, rough=0.0, pol=1.0):
     """Vidrio de una sola cara: transparente teñido + reflejo con Fresnel de Schlick sobre
     |cos| (sin reflexion total por la cara de atras). pol < 1 baja el reflejo (polarizador)."""
@@ -220,6 +227,17 @@ def build_all(lights_on=0.0, paint_color=None, clay=False):
     # huinche y plastico de las planchas de rescate
     add('led_bar', cl if clay else emissive_lens('LED barra', (0.85, 0.80, 0.55), (1.0, 0.97, 0.92), 0.0,
                                                  trans=0.0, rough=0.30))
+    # copas de los focos auxiliares: cromo que se enciende con la barra (render_final --barra). Con
+    # solo el chip de 5,6 mm encendido, de noche los focos se veian apagados (1-2 px de luz)
+    add('cup_lit', cl if clay else glowing('Copa foco', (0.92, 0.92, 0.93), (1.0, 0.97, 0.92), rough=0.10,
+                                           metal=1.0))
+    # "blanco del ojo" de los faros: plata satinada con difuso (de aluminio 100 % metalico solo
+    # reflejaba el estudio y en el heroe y el frontal se veia gris oscuro, ~62, como ojo de gato)
+    add('eye_white', cl if clay else simple('Fondo faro', (0.82, 0.83, 0.85), rough=0.30, metal=0.5))
+    # tablas de rescate: nylon naranjo mate (con el naranjo satinado de los ganchos se lavaban a salmon
+    # en el heroe: reciben de frente el relleno y el banco cenital)
+    add('board', cl if clay else simple('Plastico naranja', tuple(0.70 * c for c in orange), rough=0.65,
+                                        spec=0.08))
     add('rope', dk if clay else simple('Cuerda sintetica', (0.020, 0.020, 0.022), rough=0.62, spec=0.30,
                                        aniso=0.4))
     return mats, roles
