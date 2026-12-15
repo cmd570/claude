@@ -63,9 +63,10 @@ de una caja con bordes biselados:
   (tablero, volante, asientos con ribete naranjo, consola, puertas, techo).
 
 Colores de marca: naranjo `#F06E30` (ganchos, calipers, resortes, depósitos de amortiguador,
-ribetes de los asientos) y azul `#336799` (patente). Medidos en las fotos de estudio, en la parte
-iluminada de los ganchos, el pasador y el "WORK" de la patente, quedan a ΔE00 < 3 del naranjo de
-marca. Pintura gris oscuro metalizado con barniz.
+ribetes de los asientos, tablas de rescate) y azul `#336799` (patente). Medidos en las fotos de
+estudio de la versión 2, en la parte iluminada: ganchos, argolla del enganche y tablas a ΔE00 0,3-3,2
+del naranjo de marca (la mayoría bajo 2); el "WORK" de la patente a 1,7-4,8, y el azul de la patente
+a 2,1-3,0 en el frontal y el faro. Pintura gris oscuro metalizado con barniz.
 
 **Detalles cambiados respecto de la referencia:** nombre propio en parrilla y portalón, frente
 redondeado con faros en forma de ojo, salpicaderas negras apernadas a la vista, firma de tres barras
