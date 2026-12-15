@@ -215,4 +215,11 @@ def build_all(lights_on=0.0, paint_color=None, clay=False):
     # el lado de la camara y las letras salian grises, p90 64; ahora 171)
     add('letters', cl if clay else simple('Letras satinadas', (0.72, 0.73, 0.75), rough=0.30, metal=0.75,
                                           aniso=0.3))
+    # accesorios: LED de la barra del techo y de los faros auxiliares (apagados aunque se enciendan los
+    # faros: tienen su propio interruptor; render_final --barra los enciende), cuerda sintetica del
+    # huinche y plastico de las planchas de rescate
+    add('led_bar', cl if clay else emissive_lens('LED barra', (0.85, 0.80, 0.55), (1.0, 0.97, 0.92), 0.0,
+                                                 trans=0.0, rough=0.30))
+    add('rope', dk if clay else simple('Cuerda sintetica', (0.020, 0.020, 0.022), rough=0.62, spec=0.30,
+                                       aniso=0.4))
     return mats, roles

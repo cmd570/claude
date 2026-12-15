@@ -397,7 +397,7 @@ def engine_bay(md, R):
         slab(md, poly, (np.array([0, s * 0.765, 0]), np.array([1.0, 0, 0]), np.array([0, 0, 1.0]),
                         np.array([0, s * 1.0, 0])), 0.0, 0.006, blk)
     # frente del vano (detras del radiador, entre los faros)
-    slab(md, rounded_rect(1.24, 0.40, 0.02, center=(0.0, 1.18)),
+    slab(md, rounded_rect(1.24, 0.34, 0.02, center=(0.0, 1.15)),
          (np.array([2.465, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0])),
          0.0, 0.006, blk)
     # motor (tapa) para que el vano no sea una caja vacia

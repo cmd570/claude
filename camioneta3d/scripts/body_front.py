@@ -8,7 +8,20 @@ from dims import *
 # ---------------------------------------------------------------------------
 # lineas maestras (vista lateral y planta) del frente
 # ---------------------------------------------------------------------------
-z_hood = Curve1([1.10, 1.60, 2.10, 2.50, 2.82], [1.452, 1.442, 1.425, 1.406, 1.390])
+_z_hood_base = Curve1([1.10, 1.60, 2.10, 2.50, 2.82], [1.452, 1.442, 1.425, 1.406, 1.390])
+# nariz del capot: desde HOOD_X0 la superficie cae cada vez mas hacia adelante, una curva que mira
+# hacia abajo y entra en la cara (con el capot plano hasta el canto, el frente se leia como una caja).
+# El hombro de los guardabarros usa la misma linea, asi que tambien baja en la esquina.
+# potencia 3: la caida se concentra en el ultimo tramo y el canto entra a la cara mirando ~28 grados
+# hacia abajo (con 2,3 eran ~20 y la curva se leia poco); al centro la nariz queda a la misma altura
+HOOD_X0, HOOD_X1, HOOD_DROP, HOOD_P = 2.05, 2.80, 0.205, 3.0
+
+
+def z_hood(x):
+    x = np.asarray(x, float)
+    t = np.clip((x - HOOD_X0) / (HOOD_X1 - HOOD_X0), 0, None)
+    return _z_hood_base(x) - HOOD_DROP * t ** HOOD_P
+
 y_shoulder = Curve1([1.10, 1.60, 2.20, 2.45, 2.84], [0.990, 0.997, 1.000, 0.990, 0.990])
 X_HL_TOP = 2.537     # junta fascia / guardabarros (arriba, aprox.; la exacta sale de face.py)
 X_HL_BOT = 2.582     # (abajo)
@@ -39,6 +52,9 @@ def fender_section(x):
     yup = ysh + Y_CREASE_OUT
     yfl = yup + (b - 0.010) + 0.003
     shelf_dz = 0.014 + 0.32 * b
+    # pasado x ~2,78 (oculto: ahi manda la fascia) la nariz del capot bajaria hasta la repisa y no
+    # caben los empalmes del hombro: se limita la caida
+    zh = max(zh, zs + shelf_dz + 0.075)
     P = [(yfl - 0.060, 0.470),
          (yfl, 0.650),
          (yfl - 0.003, zs),
@@ -50,7 +66,10 @@ def fender_section(x):
     # canto de abajo de la repisa blando (hasta 12 mm, minimo suave sin quiebre): con 5,5 mm se
     # dibujaba una segunda linea dura y la repisa se leia como un huso hundido (abolladura)
     smin = lambda a, c: (a ** -4 + c ** -4) ** -0.25
-    radii = [0, 0.060, smin(0.012, 0.45 * shelf), min(0.011, 0.30 * shelf), 0.0135, 0]
+    # hombro: canto vivo a lo largo del costado que se redondea hacia adelante (de frente, las
+    # esquinas de arriba del frente quedan redondas en vez de en angulo recto)
+    r_sh = 0.0135 + (0.075 - 0.0135) * float(sstep((x - 2.12) / 0.50))
+    radii = [0, 0.060, smin(0.012, 0.45 * shelf), min(0.011, 0.30 * shelf), r_sh, 0]
     return Section(np.array(P), sags, radii)
 
 

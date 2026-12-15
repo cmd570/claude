@@ -19,8 +19,24 @@ from geo import (normalize, sstep, ramp, resample_polyline, round_polygon, poly_
 import body_front as bf
 
 X_FACE0 = 2.715      # cara al centro, a la altura de la base de la parrilla
-R_PLAN = 15.0        # radio del frente en planta
-R_CORNER = 0.105     # radio de la esquina en planta
+# planta: el frente se curva mas arriba (a la altura de los faros) que en el parachoques. Con un
+# radio de 15 m y esquinas de 0,105 m la cara era una pared plana con cantos vivos ("cuadrada").
+R_PLAN_LO, R_PLAN_HI = 4.6, 3.7          # radio del frente en planta (abajo / arriba)
+R_CORNER_LO, R_CORNER_HI = 0.150, 0.235  # radio de la esquina en planta
+Z_PLAN_LO, Z_PLAN_HI = 0.90, 1.30
+
+
+def _plan_t(z):
+    return sstep((np.asarray(z, float) - Z_PLAN_LO) / (Z_PLAN_HI - Z_PLAN_LO))
+
+
+def R_PLAN(z):
+    return R_PLAN_LO + (R_PLAN_HI - R_PLAN_LO) * _plan_t(z)
+
+
+def R_CORNER(z):
+    return R_CORNER_LO + (R_CORNER_HI - R_CORNER_LO) * _plan_t(z)
+
 V_C = 6.985          # comienzo del redondeo del hombro en la maestra del guardabarros
 EPS_FWD = 0.0012     # el canto del capot / hombro queda apenas delante de la fascia
 D_TOP = 0.018        # la fascia sube este tanto bajo el canto del capot (oculta)
@@ -31,8 +47,9 @@ Z_SAMPLE_BUMPER = 0.862
 
 
 def X0(z):
+    """x de la cara al centro: se inclina hacia atras arriba para recibir la nariz del capot."""
     t = np.clip((np.asarray(z, float) - 0.88) / 0.52, 0, None)
-    return X_FACE0 - 0.050 * t ** 1.5
+    return X_FACE0 - 0.030 * t ** 1.4 - 0.065 * t ** 3
 
 
 def bumper_ztop(y):
@@ -66,8 +83,9 @@ class Face:
     # ---------------- curva en planta ----------------
     @staticmethod
     def _cx(z, yf):
-        bx = X0(z) - R_PLAN
-        return bx + np.sqrt((R_PLAN - R_CORNER) ** 2 - (yf - R_CORNER) ** 2)
+        R, Rc = R_PLAN(z), R_CORNER(z)
+        bx = X0(z) - R
+        return bx + np.sqrt((R - Rc) ** 2 - (yf - Rc) ** 2)
 
     def y_f(self, z):
         return self._yf(np.clip(np.asarray(z, float), self._z0, self._z1))
@@ -81,11 +99,12 @@ class Face:
         z = np.asarray(z, float)
         x0 = X0(z)
         yf = self.y_f(z)
-        bx = x0 - R_PLAN
-        cxC = bx + np.sqrt((R_PLAN - R_CORNER) ** 2 - (yf - R_CORNER) ** 2)
-        phit = np.arctan2(yf - R_CORNER, cxC - bx)
-        uA = R_PLAN * phit
-        uB = R_CORNER * (np.pi / 2 - phit)
+        R, Rc = R_PLAN(z), R_CORNER(z)
+        bx = x0 - R
+        cxC = bx + np.sqrt((R - Rc) ** 2 - (yf - Rc) ** 2)
+        phit = np.arctan2(yf - Rc, cxC - bx)
+        uA = R * phit
+        uB = Rc * (np.pi / 2 - phit)
         return x0, yf, bx, cxC, phit, uA, uB
 
     def u_side(self, z):
@@ -99,14 +118,15 @@ class Face:
         s = np.where(u < 0, -1.0, 1.0)
         au = np.abs(u)
         x0, yf, bx, cxC, phit, uA, uB = self._seg(z)
-        phi = au / R_PLAN
-        psi = phit + (au - uA) / R_CORNER
+        R, Rc = R_PLAN(z), R_CORNER(z)
+        phi = au / R
+        psi = phit + (au - uA) / Rc
         inA = au <= uA
         inB = (au > uA) & (au <= uA + uB)
-        x = np.where(inA, bx + R_PLAN * np.cos(phi),
-                     np.where(inB, cxC + R_CORNER * np.cos(psi), cxC - (au - uA - uB)))
-        y = np.where(inA, R_PLAN * np.sin(phi),
-                     np.where(inB, yf - R_CORNER + R_CORNER * np.sin(psi), yf))
+        x = np.where(inA, bx + R * np.cos(phi),
+                     np.where(inB, cxC + Rc * np.cos(psi), cxC - (au - uA - uB)))
+        y = np.where(inA, R * np.sin(phi),
+                     np.where(inB, yf - Rc + Rc * np.sin(psi), yf))
         nx = np.where(inA, np.cos(phi), np.where(inB, np.cos(psi), 0.0))
         ny = np.where(inA, np.sin(phi), np.where(inB, np.sin(psi), 1.0))
         return x, y * s, nx, ny * s
@@ -141,8 +161,11 @@ class Face:
             zE = np.where(on_hood, zh, zf)
             w = np.where(on_hood, 1.0, sstep((vf - V_C) / (8.2 - V_C)))
             zt = zE - (DJ + (D_TOP - DJ) * w)
-        # canto de la fascia monotono hacia el costado (sin lomo donde el borde baja por el hombro)
-        zt = np.maximum.accumulate(zt[::-1])[::-1]
+        # canto de la fascia: sube del centro (la nariz del capot es lo mas bajo) hasta el hombro y
+        # despues solo baja (sin lomo donde el borde baja por el hombro)
+        k = int(np.argmax(zt))
+        zt[:k + 1] = np.maximum.accumulate(zt[:k + 1])
+        zt[k:] = np.maximum.accumulate(zt[k:][::-1])[::-1]
         x, y, nx, ny = self.plan(u, zt)
         off = (EPS_FWD + DJ) * w
         xn, yn = x + off * nx, y + off * ny
@@ -200,17 +223,23 @@ def z_hl_bottom(u):
     return 1.162 + 0.040 * np.clip((au - U_HL_IN) / 0.42, 0, 1)
 
 
-def u_of_y(y):
-    return R_PLAN * np.arcsin(np.clip(np.asarray(y, float) / R_PLAN, -1, 1))
+def u_of_y(y, z):
+    R = R_PLAN(z)
+    return R * np.arcsin(np.clip(np.asarray(y, float) / R, -1, 1))
+
+
+GRILLE_TOP = 1.214      # borde superior del hueco al centro (la nariz del capot baja a ~1,31)
 
 
 def grille_opening():
-    """Hueco de la parrilla en (u, z), antihorario (vista de frente)."""
-    pts = [(0.565, 1.300), (-0.565, 1.300), (-0.565, 1.018), (-0.472, 0.935), (0.472, 0.935),
-           (0.565, 1.018)]
-    P = round_polygon(np.array(pts), [0.026, 0.026, 0.022, 0.034, 0.034, 0.022], n_arc=10)
+    """Hueco de la parrilla en (u, z), antihorario (vista de frente). Hexagono: el borde de arriba
+    baja un poco hacia las esquinas (sigue la nariz del capot y apunta al lagrimal de los ojos)."""
+    t = GRILLE_TOP
+    pts = [(0.470, t - 0.022), (0.0, t), (-0.470, t - 0.022), (-0.500, 1.020), (-0.415, 0.935),
+           (0.415, 0.935), (0.500, 1.020)]
+    P = round_polygon(np.array(pts), [0.030, 0.30, 0.030, 0.030, 0.034, 0.034, 0.030], n_arc=10)
     P = resample_polyline(P, 640, closed=True)
-    return np.stack([u_of_y(P[:, 0]), P[:, 1]], -1)
+    return np.stack([u_of_y(P[:, 0], P[:, 1]), P[:, 1]], -1)
 
 
 def grille_W(z):
@@ -234,8 +263,10 @@ def grille_frame_outer(extra=0.0):
 
 
 def vent_loop(side=1):
-    pts = [(0.672, 1.078), (0.672, 0.962), (0.712, 0.918), (0.905, 0.918), (0.905, 1.078)]
-    P = round_polygon(np.array(pts), [0.012, 0.016, 0.022, 0.016, 0.012], n_arc=8)
+    """Toma lateral bajo el ojo: el borde de arriba sube hacia afuera, paralelo al parpado
+    inferior (como un pomulo)."""
+    pts = [(0.668, 1.040), (0.648, 0.962), (0.690, 0.920), (0.930, 0.920), (0.955, 1.072)]
+    P = round_polygon(np.array(pts), [0.016, 0.016, 0.024, 0.020, 0.016], n_arc=8)
     P = resample_polyline(P, 220, closed=True)
     P[:, 0] *= side
     return P if side > 0 else P[::-1]
@@ -249,31 +280,76 @@ def _dense_line(a, b, step):
 
 
 def face_outline(F, step=0.004):
-    """Contorno exterior de la fascia en (u, z) (cerrado, antihorario)."""
-    gh = DJ
-    # lado izquierdo, de abajo al centro hacia la junta lateral y arriba al faro
+    """Contorno exterior de la fascia en (u, z) (cerrado, antihorario): parachoques abajo, junta
+    lateral con el guardabarros y canto bajo la nariz del capot y el hombro. Los faros son
+    agujeros en forma de ojo (eye_outline)."""
     ub_end = float(F.u_side(0.845)) - DJ
     ub = np.arange(0.0, ub_end, step)
     ub = np.append(ub, ub_end)
     xb, yb, _, _ = F.plan(ub, np.full(len(ub), Z_SAMPLE_BUMPER))
     bottom = np.stack([ub, bumper_ztop(yb) + 0.0065], -1)
-    z_hl_out = float(z_hl_bottom(F.u_side(1.2))) - gh
-    zs = np.arange(bottom[-1, 1], z_hl_out, step)[1:]
-    zs = np.append(zs, z_hl_out)
+    z_end = float(F.z_top(F.u_end))
+    zs = np.arange(bottom[-1, 1], z_end, step)[1:]
     side = np.stack([F.u_side(zs) - DJ, zs], -1)
-    uh = np.arange(side[-1, 0], U_HL_IN - gh, -step)[1:]
-    uh = np.append(uh, U_HL_IN - gh)
-    hlb = np.stack([uh, z_hl_bottom(uh) - gh], -1)
-    zi = np.arange(hlb[-1, 1], float(F.z_top(U_HL_IN - gh)), step)[1:]
-    zi = np.append(zi, float(F.z_top(U_HL_IN - gh)))
-    inner = np.stack([np.full(len(zi), U_HL_IN - gh), zi], -1)
-    ut = np.arange(U_HL_IN - gh, 0.0, -step)[1:]
+    ut = np.arange(min(side[-1, 0], F.u_end), 0.0, -step)[1:]
     top = np.stack([ut, F.z_top(ut)], -1)
-    left = np.vstack([bottom, side, hlb, inner, top])
-    # redondear las esquinas de la muesca del faro y la esquina inferior
+    left = np.vstack([bottom, side, top])
     right = left[::-1] * np.array([-1.0, 1.0])
     loop = np.vstack([left, right[1:-1]])
     return _round_loop(loop, 0.009)
+
+
+# ---------------------------------------------------------------------------
+# faros con forma de ojo (en (u, z) sobre la fascia, lado izquierdo u > 0)
+# ---------------------------------------------------------------------------
+# (con la planta mas curva el canto del capot queda mas alto sobre el ojo: el ojo sube 14 mm para
+# seguir metido bajo la "ceja")
+EYE_DZ = 0.014
+EYE_A = (0.578, 1.176 + EYE_DZ)                       # lagrimal (esquina interior, junto a la parrilla)
+EYE_B = (1.080, 1.250 + EYE_DZ)                       # esquina exterior: sube un poco y dobla la esquina
+EYE_UP = ((0.665, 1.300 + EYE_DZ), (0.950, 1.309 + EYE_DZ))  # parpado superior (A -> B): bajo la nariz del capot
+EYE_LO = ((0.700, 1.088 + EYE_DZ), (0.975, 1.112 + EYE_DZ))  # parpado inferior (A -> B)
+
+
+def offset_loop(L, d):
+    """Desplaza un lazo cerrado d hacia adentro (d < 0: hacia afuera), sea cual sea su sentido."""
+    from geo import offset_polyline2d
+    return offset_polyline2d(L, d if poly_area(L) > 0 else -d, closed=True)
+
+
+def clean_loop(L, n=None):
+    """Quita los cruces locales que deja un desplazamiento en las puntas y los puntos repetidos."""
+    from geo import untangle_loop
+    L = untangle_loop(L, window=60)
+    d = np.linalg.norm(L - np.roll(L, 1, 0), axis=1)
+    L = L[d > 1e-7]
+    return resample_polyline(L, n or len(L), closed=True)
+
+
+def _bez(P0, P1, P2, P3, n):
+    t = np.linspace(0, 1, n)[:, None]
+    P0, P1, P2, P3 = (np.asarray(p, float) for p in (P0, P1, P2, P3))
+    return (1 - t) ** 3 * P0 + 3 * (1 - t) ** 2 * t * P1 + 3 * (1 - t) * t ** 2 * P2 + t ** 3 * P3
+
+
+def eye_lids(n=200):
+    """Parpado inferior (A -> B) y superior (A -> B), lado izquierdo."""
+    lo = _bez(EYE_A, EYE_LO[0], EYE_LO[1], EYE_B, n)
+    up = _bez(EYE_A, EYE_UP[0], EYE_UP[1], EYE_B, n)
+    return lo, up
+
+
+def eye_outline(side=1, inset=0.0, n=420, corner_r=0.010):
+    """Contorno del ojo en (u, z), antihorario para side=1. inset > 0 achica el contorno."""
+    lo, up = eye_lids(n // 2)
+    L = np.vstack([lo[:-1], up[::-1][:-1]])
+    L = _round_loop(resample_polyline(L, n, closed=True), corner_r, angle_min=20.0)
+    L = resample_polyline(L, n, closed=True)
+    if inset:
+        L = clean_loop(offset_loop(L, inset), n)
+    if side < 0:
+        L = (L * np.array([-1.0, 1.0]))[::-1]
+    return L
 
 
 def _round_loop(L, r, angle_min=25.0):
@@ -324,11 +400,12 @@ def face_panel(md, mat_paint):
     holes = [grille_frame_outer(0.0035)[::-1]]
     holes = [resample_polyline(h, 700, closed=True) for h in holes]
     holes += [vent_loop(1)[::-1], vent_loop(-1)[::-1]]
+    holes += [eye_outline(1, -GAP / 2)[::-1], eye_outline(-1, -GAP / 2)[::-1]]
     # zonas finas: esquinas (pliegue que dobla) y cantos
     dense = []
     for s in (1, -1):
-        u0, u1 = (0.84, 1.08) if s > 0 else (-1.08, -0.84)
-        dense.append((u0, u1, 0.84, 1.42, 0.003, 0.003))
+        u0, u1 = (0.80, 1.16) if s > 0 else (-1.16, -0.80)
+        dense.append((u0, u1, 0.84, 1.40, 0.003, 0.003))
     small = roll_profile(ROLL_R, 95, 0.014, 5)
     deep = roll_profile(ROLL_R, 95, 0.028, 5)
     md, info = surface_region(F.SN, outer, holes, md, mat_paint, spacing=(0.008, 0.008), dense=dense,
@@ -337,28 +414,8 @@ def face_panel(md, mat_paint):
 
 
 def headlight_region(side=1, inset=GAP / 2, step=0.003):
-    """Contorno del cristal del faro en (u, z)."""
-    F = get()
-    uo = lambda z: F.u_side(z) - DJ
-    z_out_bot = float(z_hl_bottom(F.u_side(1.2))) + inset
-    ui = U_HL_IN + inset
-    # abajo: desde el borde interior hacia afuera
-    ub = np.arange(ui, float(uo(z_out_bot)), step)
-    ub = np.append(ub, float(uo(z_out_bot)))
-    bottom = np.stack([ub, z_hl_bottom(ub) + inset], -1)
-    zt_out = float(F.z_top(uo(1.38)))
-    zs = np.arange(bottom[-1, 1], zt_out, step)[1:]
-    zs = np.append(zs, zt_out)
-    outer = np.stack([uo(zs), zs], -1)
-    ut = np.arange(outer[-1, 0], ui, -step)[1:]
-    top = np.stack([ut, F.z_top(ut)], -1)
-    zi = np.arange(float(F.z_top(ui)), bottom[0, 1], -step)[1:-1]
-    inner = np.stack([np.full(len(zi), ui), zi], -1)
-    L = np.vstack([bottom, outer, top, inner])
-    L = _round_loop(L, 0.008)
-    if side < 0:
-        L = (L * np.array([-1.0, 1.0]))[::-1]
-    return L
+    """Contorno del cristal del faro en (u, z): el ojo, achicado `inset`."""
+    return eye_outline(side, inset)
 
 
 def headlight_shell(md_lens, md_housing, mat_lens, mat_housing, side=1, depth=0.085):
@@ -514,11 +571,18 @@ def bumper_profile(au, y, u_side):
     t_side = float(sstep((au - u_side + 0.03) / 0.10))
     ztop = float(bumper_ztop(y))
     zg = 0.706 - 0.018 * t_end
-    zb = 0.488 + 0.085 * t_end + 0.050 * t_side
-    pts = [(-0.200, ztop - 0.002), (-0.008, ztop), (0.005, ztop - 0.012), (0.009, zg + 0.016),
-           (0.001, zg + 0.007), (0.001, zg - 0.007), (0.011, zg - 0.016), (0.008, zb + 0.070),
-           (-0.026, zb + 0.012), (-0.070, zb), (-0.240, zb + 0.010)]
-    rad = [0, 0.010, 0.008, 0.004, 0.002, 0.002, 0.004, 0.012, 0.014, 0.02, 0]
+    zb = 0.488 + 0.105 * t_end + 0.050 * t_side
+    # perfil en "V" (con las dos caras verticales el parachoques se leia como un cajon): la cara de
+    # arriba se inclina hacia adelante al bajar (~10 grados, mira un poco al suelo) y la de abajo se
+    # recoge hacia atras (~17 grados al centro y mas en las puntas: angulo de ataque); la ranura
+    # queda en la punta de la V, que es lo mas adelantado
+    a_up = 0.024 * (1 - 0.6 * t_side)
+    a_lo = 0.040 + 0.022 * t_end
+    pts = [(-0.200, ztop - 0.002), (-0.008, ztop), (0.004, ztop - 0.014), (0.004 + a_up, zg + 0.016),
+           (-0.003 + a_up, zg + 0.007), (-0.003 + a_up, zg - 0.007), (0.008 + a_up, zg - 0.016),
+           (0.008 + a_up - a_lo, zb + 0.070), (-0.030 - 0.3 * a_lo, zb + 0.014), (-0.075 - 0.3 * a_lo, zb),
+           (-0.240, zb + 0.010)]
+    rad = [0, 0.010, 0.010, 0.005, 0.002, 0.002, 0.005, 0.018, 0.014, 0.02, 0]
     return pts, rad
 
 

@@ -21,6 +21,7 @@ import details_body as dbd
 import details_rear as drr
 import chassis
 import interior
+import accessories as acc
 
 T0 = time.time()
 
@@ -97,6 +98,16 @@ def build(clay=False, lights=0.0, paint_color=None, text='TECHNICAL'):
     dfr.license_plate(det, R)
     fe.rear_bumper(blk, R['black'])
     log('frente (panal: %d celdas, letras %.2f m)' % (nh, w))
+    # --- accesorios ---
+    accs = MeshData()
+    acc.winch(accs, R)
+    acc.light_bar(accs, R)
+    for s in (1, -1):
+        acc.ditch_light(accs, R, s)
+    acc.bed_rack(accs, R)
+    acc.rack_cargo(accs, R)
+    acc.mud_flaps(accs, R, text=text)
+    log('accesorios')
     # --- costados, cola, chasis e interior ---
     flares.all_flares(blk, R)
     # espejos en su propio objeto: en el estudio se apaga su reflejo en la pintura (como lo haria un
@@ -118,7 +129,8 @@ def build(clay=False, lights=0.0, paint_color=None, text='TECHNICAL'):
     log('interior')
     objs = {}
     for name, md in (('Carroceria', body), ('Negros', blk), ('Vidrios', gls), ('Luces', lamps),
-                     ('Detalles', det), ('Espejos', esp), ('Chasis', chas), ('Interior', inter)):
+                     ('Detalles', det), ('Espejos', esp), ('Chasis', chas), ('Interior', inter),
+                     ('Accesorios', accs)):
         objs[name] = bl.obj_from_md(name, md, mats, coll=col)
     # --- ruedas ---
     wm = {k: R[k] for k in ('rim', 'lip', 'bolt', 'cap', 'rotor', 'hat', 'caliper', 'hub')}

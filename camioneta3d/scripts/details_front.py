@@ -140,88 +140,111 @@ def face_frame(u, z, depth=0.0):
 # ---------------------------------------------------------------------------
 # faros
 # ---------------------------------------------------------------------------
-def c_guide_path(side=1, inset=0.030, n=260):
-    """Recorrido (u, z) de la guia de luz en C (abierta hacia afuera)."""
-    F = fc.get()
-    u_out = 0.972
-    u_in = fc.U_HL_IN + 0.040
-    zt = lambda u: float(F.z_top(u)) - inset
-    zb = lambda u: float(fc.z_hl_bottom(u)) + inset
-    pts = [(u_out, zt(u_out)), (u_in, zt(u_in)), (u_in, zb(u_in)), (u_out - 0.04, zb(u_out - 0.04))]
-    P = round_polygon(np.array(pts), [0, 0.022, 0.022, 0], n_arc=10, closed=False)
-    P = resample_polyline(P, n)
-    P[:, 0] *= side
-    return P
+EYE_IRIS = (0.825, 1.206 + fc.EYE_DZ)  # centro del iris (proyector) en (u, z), lado izquierdo
+R_IRIS = 0.064                # radio exterior del aro del iris (los parpados lo tapan un poco)
+
+
+def _lid_band(curve, t0, t1, d0, d1, side, n=120):
+    """Franja (u, z) a lo largo de un parpado: entre los retiros d0 y d1 hacia el centro del ojo."""
+    from geo import offset_polyline2d
+    L = fc.eye_outline(1, 0.0, n=840)
+    c = resample_polyline(curve, 400)
+    s_ = arclen(c)
+    a, b = np.searchsorted(s_, [t0 * s_[-1], t1 * s_[-1]])
+    seg = resample_polyline(c[a:b], n)
+    ctr = np.array([np.mean(L[:, 0]), np.mean(L[:, 1])])
+    # normal hacia el interior del ojo
+    t = normalize(np.gradient(seg, axis=0))
+    nrm = np.stack([-t[:, 1], t[:, 0]], -1)
+    if np.mean(np.sum(nrm * (ctr - seg), 1)) < 0:
+        nrm = -nrm
+    # el ancho se afina en las puntas
+    w = np.maximum(np.sin(np.linspace(0, np.pi, n)) ** 0.35, 0.22)
+    A = seg + (d0 * nrm)
+    B = seg + ((d0 + (d1 - d0) * w)[:, None] * nrm)
+    loop = np.vstack([A, B[::-1]])
+    if poly_area(loop) < 0:
+        loop = loop[::-1]
+    if side < 0:
+        loop = (loop * np.array([-1.0, 1.0]))[::-1]
+    return loop
 
 
 def headlight_internals(md, mi, side=1):
-    """md recibe todo; mi: indices de material ('chrome', 'black_gloss', 'black', 'drl',
-    'amber', 'lens_proj', 'led')."""
+    """Faro con forma de ojo: "esclerotica" de aluminio claro (de cromo oscuro la cara se leia como
+    una pared negra), iris (proyector con aro de cromo oscuro y
+    lente), guia de luz diurna a lo largo del parpado superior y el intermitente ambar en el
+    parpado inferior, hacia la esquina exterior.
+    md recibe todo; mi: indices de material."""
     F = fc.get()
     s = side
-    # 1) placa interior (bisel negro brillante) a 30 mm del cristal, con huecos de proyectores
-    L = fc.headlight_region(side, inset=fc.GAP / 2 + 0.006)
-    proj = [(0.748, 1.287), (0.866, 1.287)]
-    holes = []
-    for (u, z) in proj:
-        th = np.linspace(0, 2 * np.pi, 72, endpoint=False)
-        h = np.stack([s * u + 0.046 * np.cos(th), z + 0.046 * np.sin(th)], -1)
-        holes.append(h[::-1] if s > 0 else h)
+    uc, zc = EYE_IRIS
+    # 1) placa interior de cromo a 30 mm de la cara, con el hueco del proyector
+    L = fc.headlight_region(side, inset=fc.GAP / 2 + 0.004)
+    th = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+    rh = 0.047
+    h = np.stack([s * uc + rh * np.cos(th), zc + rh * np.sin(th)], -1)
+    hole = h[::-1] if s > 0 else h
 
     def SNb(u, z):
         P, N = F.SN(u, z)
-        return P - 0.032 * N, N
-    surface_region(SNb, L, holes, md, mi['black_gloss'], spacing=(0.006, 0.006), margin=0.45)
-    # 2) proyectores: copa cromada, cuerpo negro, lente de vidrio, anillo
-    for (u, z) in proj:
-        P, N, eu, ez = face_frame(s * u, z, depth=0.0)
-        axis = N
-        c = P - 0.030 * N
-        # copa conica cromada (de la placa hacia adentro)
-        revolve_local(md, [(0.046, -0.002), (0.040, -0.016), (0.036, -0.030)], c, axis, mi['chrome'],
-                      n=64, n_res=12, flip=True)
-        # cuerpo del proyector
-        revolve_local(md, [(0.033, -0.060), (0.034, -0.030), (0.034, -0.008)], c, axis, mi['black'],
-                      n=48, n_res=8, flip=True)
-        # anillo cromado frente al lente
-        revolve_local(md, [(0.0285, -0.010), (0.0335, -0.009), (0.035, -0.005), (0.033, -0.0015),
-                           (0.0285, -0.003)], c, axis, mi['chrome'], n=64, n_res=14, flip=True)
-        # lente esferico (casquete)
-        Rl, a = 0.050, 0.0285
-        h0 = np.sqrt(Rl ** 2 - a ** 2)
-        th = np.linspace(np.arcsin(a / Rl), 0, 14)
-        prof = np.stack([Rl * np.sin(th), -0.004 + (Rl * np.cos(th) - h0)], -1)
-        revolve_local(md, prof, c, axis, mi['lens_proj'], n=64, flip=True)
-        # fondo del proyector (oscuro; encendido brilla a traves del lente)
-        revolve_local(md, [(0.0, -0.036), (0.027, -0.034)], c, axis, mi['proj_glow'], n=32)
-    # 3) guia de luz en C sobre un canal cromado en U
-    G = c_guide_path(side)
-    P, N = F.SN(G[:, 0], G[:, 1])
-    path = P - 0.016 * N
-    sec = rounded_rect(0.007, 0.0085, 0.0032, n_corner=4)
-    tube(md, path, N, sec, mi['drl'])
-    chan = np.array([(-0.0075, -0.009), (0.0045, -0.009), (0.0045, -0.0072), (-0.0058, -0.0072),
-                     (-0.0058, 0.0072), (0.0045, 0.0072), (0.0045, 0.009), (-0.0075, 0.009)])
-    tube(md, path - 0.003 * N, N, chan, mi['chrome'])
-    # 4) intermitente ambar en la esquina (franja vertical en la parte que dobla)
-    u0 = float(F.u_side(1.25)) - 0.060
-    u1 = float(F.u_side(1.25)) - 0.012
-    loop = rounded_rect(u1 - u0, 0.115, 0.006, n_corner=5, center=((u0 + u1) / 2, 1.285))
-    loop = resample_polyline(loop, 120, closed=True)
-    loop[:, 0] *= s
-    if s < 0:
-        loop = loop[::-1]
+        return P - 0.030 * N, N
+    surface_region(SNb, L, [hole], md, mi['alu'], spacing=(0.005, 0.005), margin=0.45)
+    # 2) iris: aro conico de cromo oscuro, cuerpo negro, anillo cromado fino, lente y fondo
+    P, N, eu, ez = face_frame(s * uc, zc, depth=0.0)
+    c = P - 0.030 * N
+    revolve_local(md, [(R_IRIS + 0.012, -0.0005), (R_IRIS, 0.004), (0.052, 0.012), (0.0475, 0.0135)], c, N,
+                  mi['chrome_dark'], n=96, n_res=16, flip=True)
+    revolve_local(md, [(0.0465, -0.040), (0.0475, -0.006), (0.0475, 0.0130)], c, N, mi['black'], n=64,
+                  n_res=8, flip=True)
+    revolve_local(md, [(0.0405, 0.0110), (0.0462, 0.0118), (0.0470, 0.0150), (0.0448, 0.0172),
+                       (0.0405, 0.0160)], c, N, mi['chrome'], n=96, n_res=14, flip=True)
+    Rl, a = 0.070, 0.0410
+    h0 = np.sqrt(Rl ** 2 - a ** 2)
+    tt = np.linspace(np.arcsin(a / Rl), 0, 16)
+    prof = np.stack([Rl * np.sin(tt), 0.0150 + (Rl * np.cos(tt) - h0)], -1)
+    revolve_local(md, prof, c, N, mi['lens_proj'], n=96, flip=True)
+    revolve_local(md, [(0.0, 0.0010), (0.0400, 0.0030)], c, N, mi['proj_glow'], n=48)
+    # 3) guia de luz diurna a lo largo del parpado superior (el "delineado" del ojo)
+    lo, up = fc.eye_lids(400)
+    from geo import offset_polyline2d
+    sU = arclen(up)
+    k0, k1 = np.searchsorted(sU, [0.05 * sU[-1], 0.965 * sU[-1]])
+    g = resample_polyline(up[k0:k1], 300)
+    tg = normalize(np.gradient(g, axis=0))
+    ng = np.stack([tg[:, 1], -tg[:, 0]], -1)          # hacia abajo (interior del ojo)
+    if np.mean(ng[:, 1]) > 0:
+        ng = -ng
+    ins = 0.0105 + 0.004 * np.sin(np.linspace(0, np.pi, len(g)))
+    g = g + ins[:, None] * ng
+    g[:, 0] *= s
+    Pg, Ng = F.SN(g[:, 0], g[:, 1])
+    path = Pg - 0.014 * Ng
+    sec = rounded_rect(0.0062, 0.0075, 0.0028, n_corner=4)
+    tube(md, path, Ng, sec, mi['drl'])
+    chan = np.array([(-0.0068, -0.0080), (0.0040, -0.0080), (0.0040, -0.0064), (-0.0052, -0.0064),
+                     (-0.0052, 0.0064), (0.0040, 0.0064), (0.0040, 0.0080), (-0.0068, 0.0080)])
+    tube(md, path - 0.003 * Ng, Ng, chan, mi['chrome'])
+    # 4) intermitente ambar: franja a lo largo del parpado inferior, hacia la esquina exterior
+    band = _lid_band(lo, 0.60, 0.94, 0.009, 0.021, s)
 
     def SNa(u, z):
         P, N = F.SN(u, z)
-        return P - 0.010 * N, N
-    surface_region(SNa, loop, (), md, mi['amber'], spacing=(0.004, 0.004), margin=0.45)
-    # chips LED dentro del ambar
-    for k in range(7):
-        z = 1.236 + k * 0.0163
-        Pp, Nn, eu, ez = face_frame(s * (u0 + u1) / 2, z, depth=0.0135)
+        return P - 0.016 * N, N
+    surface_region(SNa, band, (), md, mi['amber'], spacing=(0.003, 0.003), margin=0.45)
+    # chips LED detras del ambar
+    sL = arclen(lo)
+    for f in np.linspace(0.64, 0.90, 7):
+        k = int(np.searchsorted(sL, f * sL[-1]))
+        q = lo[k]
+        tq = normalize(lo[min(k + 1, len(lo) - 1)] - lo[max(k - 1, 0)])
+        nq = np.array([-tq[1], tq[0]])
+        if nq[1] < 0:
+            nq = -nq
+        q = q + 0.015 * nq
+        Pp, Nn, eu2, ez2 = face_frame(s * q[0], q[1], depth=0.0215)
         sq = rounded_rect(0.006, 0.004, 0.001, n_corner=2)
-        slab(md, sq, (Pp, eu, ez, Nn), 0.0, 0.0015, mi['led'])
+        slab(md, sq, (Pp, eu2, ez2, Nn), 0.0, 0.0015, mi['led'])
 
 
 # ---------------------------------------------------------------------------
@@ -322,8 +345,8 @@ def text_outline_mesh(text, font_path, size, extrude, bevel=0.0012, spacing=1.0)
 FONT_BOLD = '/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf'
 
 
-def grille_letters(md, mat, text='TECHNICAL', cap_h=0.108, z_c=1.120, front=-0.003, depth=0.020,
-                   spacing=1.12, target_w=0.90):
+def grille_letters(md, mat, text='TECHNICAL', cap_h=0.100, z_c=1.088, front=-0.003, depth=0.020,
+                   spacing=1.12, target_w=0.84):
     """Letras grandes en la parrilla, curvadas segun la fascia."""
     F = fc.get()
     V, Fc = text_outline_mesh(text, FONT_BOLD, cap_h / 0.727, depth / 2, bevel=0.0014, spacing=spacing)
@@ -342,11 +365,16 @@ def grille_letters(md, mat, text='TECHNICAL', cap_h=0.108, z_c=1.120, front=-0.0
     return width
 
 
-def marker_lamps(md, mi, n=3, pitch=0.165, z=1.334):
+def marker_lamps(md, mi, n=3, pitch=0.165, z=None):
+    """Tres luces de galibo ambar en la barra de arriba del marco de la parrilla."""
     F = fc.get()
+    G = fc.grille_opening()
+    top = G[G[:, 1] > fc.GRILLE_TOP - 0.06]
     for k in range(n):
         u = (k - (n - 1) / 2) * pitch
-        P, N, eu, ez = face_frame(u, z, depth=-0.0135)
+        zo = float(np.interp(u, *top[np.argsort(top[:, 0])].T))
+        zk = zo + 0.5 * float(fc.grille_W(zo)) if z is None else z
+        P, N, eu, ez = face_frame(u, zk, depth=-0.0135)
         base = rounded_rect(0.082, 0.020, 0.0095, n_corner=6)
         slab(md, base, (P, eu, ez, N), -0.004, 0.0018, mi['black_gloss'], bevel=0.0012)
         lens = rounded_rect(0.072, 0.0125, 0.006, n_corner=6)
@@ -386,8 +414,10 @@ def bumper_point(u, z):
 
 
 def fog_lamp(md, mi, side=1):
-    u = side * 0.815
-    P, N, nout = bumper_point(u, 0.640)
+    # en la cara de arriba del parachoques (mira ~10 grados al suelo, como un neblinero real); la de
+    # abajo queda para los ganchos y la guia del cabrestante
+    u = side * 0.800
+    P, N, nout = bumper_point(u, 0.781)
     eu = normalize(np.cross([0, 0, 1.0], N))
     ez = normalize(np.cross(N, eu))
     if ez[2] < 0:

@@ -48,7 +48,7 @@ de una caja con bordes biselados:
 - Los paneles son piezas separadas, con **juntas reales de 4 mm** y bordes doblados hacia adentro
   (como la chapa estampada), así cada puerta, el capó y el portalón se leen como piezas.
 - Unos 3,6 millones de triángulos: parrilla de panal real con letras en relieve de aluminio
-  satinado (las mismas del portalón), faros con dos proyectores, guía de luz en "C" y lente; tres
+  satinado (las mismas del portalón), faros en forma de ojo (ver abajo); tres
   luces ámbar en la parrilla; neblineros LED; parachoques de acero con ganchos naranjos y esquinas
   traseras con pisaderas de goma; protector inferior de aluminio; salpicaderas apernadas; espejos
   bicolor (tapa color carrocería y carcasa negro piano); manillas; pisaderas; limpiaparabrisas;
@@ -65,9 +65,44 @@ ribetes de los asientos) y azul `#336799` (patente). Medidos en las fotos de est
 iluminada de los ganchos, el pasador y el "WORK" de la patente, quedan a ΔE00 < 3 del naranjo de
 marca. Pintura gris oscuro metalizado con barniz.
 
-**Detalles cambiados respecto de la referencia:** nombre propio en parrilla y portalón, guía de luz
-diurna en "C" abierta hacia afuera y blanca, salpicaderas negras apernadas a la vista, firma de
-tres barras LED adelante y atrás, espejos bicolor, llantas beadlock y detalles de color de marca.
+**Detalles cambiados respecto de la referencia:** nombre propio en parrilla y portalón, frente
+redondeado con faros en forma de ojo, salpicaderas negras apernadas a la vista, firma de tres barras
+LED atrás, espejos bicolor, llantas beadlock, accesorios todo terreno y detalles de color de marca.
+
+### Frente (versión 2)
+
+El frente de la primera versión se veía cuadrado. Ahora:
+
+- **El capó termina en una curva que mira hacia abajo:** desde 75 cm antes del canto la superficie
+  cae cada vez más (curva de potencia 3) y entra en la cara a unos 28°, con un borde enrollado. El
+  hombro de los guardabarros sigue la misma línea y se redondea hacia adelante, así las esquinas de
+  arriba del frente quedan redondas.
+- **La cara se curva en planta** (radio de 3,7 m a la altura de los faros y 4,6 m abajo, con
+  esquinas de 0,15-0,24 m), en vez de ser una pared plana.
+- **Faros como un ojo humano:** lagrimal junto a la parrilla, esquina exterior en punta que sube y
+  dobla la esquina, párpado de arriba más arqueado que el de abajo y metido bajo la "ceja" del capó.
+  Adentro: fondo claro (el blanco del ojo), proyector redondo como iris (aro de cromo oscuro, lente
+  esférica y aro cromado), guía de luz diurna a lo largo del párpado de arriba y una banda ámbar con
+  siete LED en el de abajo. Diseño propio.
+- **Parachoques esculpido en "V"** visto de lado: la cara de arriba (patente y neblineros) mira un
+  poco al suelo y la de abajo se recoge hacia atrás (ángulo de ataque), con las puntas que suben y
+  se van hacia atrás. Tomas de aire con panal bajo los ojos, como pómulos.
+
+### Accesorios (`scripts/accessories.py`)
+
+Todos genéricos, sin marcas, con medidas de piezas reales:
+
+- **Cabrestante:** guía "hawse" de aluminio de 254 mm con ranura de 152 × 32 mm y embudo, placa de
+  montaje con pernos, cuerda sintética de 10 mm, tope de goma y gancho forjado naranja con pestillo.
+- **Barra LED curva** de doble fila (~1,3 m, 74 copas cromadas) sobre el techo, con aletas de
+  disipación atrás, mica, tapas y patas apernadas con pies de goma.
+- **Focos auxiliares** cúbicos de 3" en la base de los pilares A, con horquilla y escuadra en L.
+- **Parrilla de carga** a la altura de la cabina (tubo de 40 × 40 mm, cartelas, pies apernados al
+  riel de la caja y pletinas de amarre) con **dos tablas de rescate naranjas** (nervios en V, asas
+  y pasadores con perilla) en el costado izquierdo.
+- **Faldones de barro** detrás de las cuatro ruedas, con letras naranjas y pletina de peso.
+- `rack_cargo(..., can=True)` agrega un bidón azul de 20 L (queda fuera de las fotos porque
+  sobresale ~6 cm del ancho de la caja).
 
 ## Uso
 
@@ -82,13 +117,14 @@ python build_truck.py camioneta.blend --clay          # versión arcilla para re
 python render_final.py camioneta.blend ../renders_png heroe,frontal,trasera34,perfil,rueda,faro,cola 1080x1350 96
 # versión de noche con luces encendidas (el faro con 512 muestras: la cabina queda en penumbra y
 # con 128 el eliminador de ruido dejaba una textura de laberinto sobre los asientos)
-python render_final.py camioneta.blend ../renders_png frontal,heroe 1080x1350 128 --noche --luces 1
-python render_final.py camioneta.blend ../renders_png faro 1080x1350 512 --noche --luces 1
+# (--barra 1 enciende también la barra LED del techo y los focos de los pilares)
+python render_final.py camioneta.blend ../renders_png frontal,heroe 1080x1350 128 --noche --luces 1 --barra 1
+python render_final.py camioneta.blend ../renders_png faro 1080x1350 512 --noche --luces 1 --barra 1
 # exportar a .glb (visores 3D, web, otros programas)
 python export_glb.py camioneta.blend camioneta.glb
 # escenas listas para abrir en Blender y renderizar con F12 (no renderiza; la carpeta "-" no se usa)
 python render_final.py camioneta.blend - heroe 1080x1350 96 --guardar camioneta_estudio_blanco.blend
-python render_final.py camioneta.blend - heroe 1080x1350 128 --noche --luces 1 --guardar camioneta_noche.blend
+python render_final.py camioneta.blend - heroe 1080x1350 128 --noche --luces 1 --barra 1 --guardar camioneta_noche.blend
 ```
 
 - **Texto de la parrilla y el portalón:** `build(text='TECHNICAL')` en `build_truck.py`.
@@ -147,6 +183,7 @@ de arriba.
 | `scripts/body_front.py`, `body_cab.py`, `body_bed.py` | carrocería: guardabarros y capó, cabina y puertas, caja y portalón |
 | `scripts/face.py`, `front_end.py`, `details_front.py` | frente: fascia, faros, parrilla, letras, parachoques, neblineros, ganchos |
 | `scripts/flares.py`, `details_body.py`, `details_rear.py` | salpicaderas, espejos, manillas, pisaderas, focos y cola |
+| `scripts/accessories.py` | accesorios: cabrestante, barra LED, focos de pilar, parrilla de carga, tablas de rescate, faldones |
 | `scripts/wheels.py`, `chassis.py`, `interior.py` | ruedas, chasis y suspensión, interior |
 | `scripts/materials.py` | materiales (pintura metalizada con barniz, vidrios, micas, LED, goma) |
 | `scripts/studio.py`, `render_final.py` | estudio blanco y de noche, cámaras y render |

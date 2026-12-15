@@ -1,6 +1,7 @@
 """render_final.py - fotos de estudio de la camioneta.
 
 Uso: python render_final.py <auto.blend> <carpeta> <tomas> <WxH> <muestras> [--noche] [--ev x] [--luces x]
+     [--barra x]
 tomas: heroe,frontal,trasera34,perfil,rueda,faro,cola (ver SHOTS)."""
 import sys, os, math, argparse, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -215,6 +216,9 @@ def main():
     ap.add_argument('--noche', action='store_true')
     ap.add_argument('--ev', type=float, default=None)
     ap.add_argument('--luces', type=float, default=None)
+    ap.add_argument('--barra', type=float, default=None,
+                    help='enciende la barra LED del techo y los focos de los pilares (tienen su propio '
+                         'interruptor: --luces no los prende)')
     ap.add_argument('--k', type=float, default=1.0)
     ap.add_argument('--refl', type=float, default=None)
     ap.add_argument('--paint', default=None, help='r,g,b[,metalico[,rugosidad]] de la pintura (lineal)')
@@ -241,6 +245,11 @@ def main():
                 b = m.node_tree.nodes.get('Principled BSDF')
                 if b is not None:
                     b.inputs['Emission Strength'].default_value = base[m.name] * a.luces
+    if a.barra is not None:
+        m = bpy.data.materials.get('LED barra')
+        b = m.node_tree.nodes.get('Principled BSDF') if m and m.node_tree else None
+        if b is not None:
+            b.inputs['Emission Strength'].default_value = 40.0 * a.barra
     if a.paint:
         v = [float(t) for t in a.paint.split(',')]
         b = bpy.data.materials['Pintura'].node_tree.nodes.get('Principled BSDF')
