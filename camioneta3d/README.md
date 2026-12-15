@@ -21,6 +21,8 @@ Todas en 1080×1350 (4:5, formato de publicación de Instagram/Facebook), en `re
 | `estudio_faro.jpg` — faro y parrilla | |
 | `estudio_cola.jpg` — foco trasero y portalón | |
 
+Las de la versión 1 (con el frente anterior) quedan en `renders/v1/`.
+
 ## Medidas (iguales a la referencia real)
 
 | Medida | Referencia (ficha técnica 2019) | Modelo |
@@ -47,7 +49,7 @@ de una caja con bordes biselados:
   y caja, domo del capó, salpicaderas) atrapan la luz y el ojo las sigue.
 - Los paneles son piezas separadas, con **juntas reales de 4 mm** y bordes doblados hacia adentro
   (como la chapa estampada), así cada puerta, el capó y el portalón se leen como piezas.
-- Unos 3,6 millones de triángulos: parrilla de panal real con letras en relieve de aluminio
+- Unos 3,8 millones de triángulos: parrilla de panal real con letras en relieve de aluminio
   satinado (las mismas del portalón), faros en forma de ojo (ver abajo); tres
   luces ámbar en la parrilla; neblineros LED; parachoques de acero con ganchos naranjos y esquinas
   traseras con pisaderas de goma; protector inferior de aluminio; salpicaderas apernadas; espejos
@@ -81,7 +83,7 @@ El frente de la primera versión se veía cuadrado. Ahora:
   esquinas de 0,15-0,24 m), en vez de ser una pared plana.
 - **Faros como un ojo humano:** lagrimal junto a la parrilla, esquina exterior en punta que sube y
   dobla la esquina, párpado de arriba más arqueado que el de abajo y metido bajo la "ceja" del capó.
-  Adentro: fondo claro (el blanco del ojo), proyector redondo como iris (aro de cromo oscuro, lente
+  Adentro: fondo de plata satinada (el blanco del ojo), proyector redondo como iris (aro de cromo oscuro, lente
   esférica y aro cromado), guía de luz diurna a lo largo del párpado de arriba y una banda ámbar con
   siete LED en el de abajo. Diseño propio.
 - **Parachoques esculpido en "V"** visto de lado: la cara de arriba (patente y neblineros) mira un
@@ -96,10 +98,15 @@ Todos genéricos, sin marcas, con medidas de piezas reales:
   montaje con pernos, cuerda sintética de 10 mm, tope de goma y gancho forjado naranja con pestillo.
 - **Barra LED curva** de doble fila (~1,3 m, 74 copas cromadas) sobre el techo, con aletas de
   disipación atrás, mica, tapas y patas apernadas con pies de goma.
-- **Focos auxiliares** cúbicos de 3" en la base de los pilares A, con horquilla y escuadra en L.
-- **Parrilla de carga** a la altura de la cabina (tubo de 40 × 40 mm, cartelas, pies apernados al
-  riel de la caja y pletinas de amarre) con **dos tablas de rescate naranjas** (nervios en V, asas
-  y pasadores con perilla) en el costado izquierdo.
+- **Focos auxiliares** cúbicos de 3" en la base de los pilares A, con horquilla y escuadra en L:
+  caja con aletas, bisel, cuatro copas con LED y mica. De noche (`--barra 1`) brillan los LED y las
+  copas enteras (con solo el chip de 5,6 mm se veían apagados).
+- **Parrilla de carga** a la altura de la cabina (tubo de 40 × 40 mm, cartelas y pletinas de
+  amarre) sobre **torres de montaje** de 56 mm apernadas al riel de la caja (placa con dos pernos,
+  cuerpo con tapa escalonada y perno de la mordaza), con **dos tablas de rescate naranjas** de
+  plástico mate (nervios en V, asas y pasadores con perilla) en el costado izquierdo.
+- **Tapa del portalón:** plástico negro texturado sobre el canto de arriba, como en las camionetas
+  de trabajo (`details_rear.tailgate_cap`).
 - **Faldones de barro** detrás de las cuatro ruedas, con letras naranjas y pletina de peso.
 - `rack_cargo(..., can=True)` agrega un bidón azul de 20 L (queda fuera de las fotos porque
   sobresale ~6 cm del ancho de la caja).
@@ -117,7 +124,8 @@ python build_truck.py camioneta.blend --clay          # versión arcilla para re
 python render_final.py camioneta.blend ../renders_png heroe,frontal,trasera34,perfil,rueda,faro,cola 1080x1350 96
 # versión de noche con luces encendidas (el faro con 512 muestras: la cabina queda en penumbra y
 # con 128 el eliminador de ruido dejaba una textura de laberinto sobre los asientos)
-# (--barra 1 enciende también la barra LED del techo y los focos de los pilares)
+# (--barra 1 enciende también la barra LED del techo y los focos de los pilares;
+#  COPA_K=6 es el brillo de las copas de esos focos)
 python render_final.py camioneta.blend ../renders_png frontal,heroe 1080x1350 128 --noche --luces 1 --barra 1
 python render_final.py camioneta.blend ../renders_png faro 1080x1350 512 --noche --luces 1 --barra 1
 # exportar a .glb (visores 3D, web, otros programas)
@@ -146,7 +154,13 @@ python render_final.py camioneta.blend - heroe 1080x1350 128 --noche --luces 1 -
   - `pol`: polarizador de los vidrios (0,06 en el frontal y el faro; el parabrisas queda cerca del
     ángulo de Brewster y un polarizador real borra el reflejo del banco de luz).
   - `ts_excl`: objetos que no reflejan las tiras suaves (por omisión `Vidrios`; en el héroe también
-    `Luces`, para que el faro cercano conserve su fondo negro como el otro).
+    `Luces`, para que el faro cercano conserve su fondo negro como el otro, y `Accesorios`, para que
+    la mica de la barra LED no se vea lavada).
+  - `cen_excl`: objetos que no reflejan el banco de luz cenital (`Carroceria` en el frontal y el
+    perfil: de frente la nariz curva del capó lo reflejaba entero como una franja blanca, y de perfil
+    el canto del capó y el techo se fundían con el fondo).
+  - `board_k`: brillo de las tablas de rescate en el estudio blanco (0,65 en el héroe, donde quedan
+    de frente al relleno y se lavaban a salmón).
   - `refl_k`: cuánto se refleja la parte baja del estudio (0,10 en el faro, como una bandera negra
     al costado; si no, el costado rasante se veía plateado).
 
@@ -160,7 +174,7 @@ python render_final.py camioneta.blend - heroe 1080x1350 128 --noche --luces 1 -
 
 ## Abrir en Blender
 
-Los `.blend` y el `.glb` no se guardan en el repositorio (pesan 58-70 MB): se arman con los comandos
+Los `.blend` y el `.glb` no se guardan en el repositorio (pesan 61-74 MB): se arman con los comandos
 de arriba.
 
 - **Escenas listas** (`--guardar`): el auto con el estudio, las luces, la cámara de la toma héroe y
@@ -182,8 +196,8 @@ de arriba.
 | `scripts/geo.py` | biblioteca de superficies: secciones, superficies maestras, bordes doblados, juntas |
 | `scripts/body_front.py`, `body_cab.py`, `body_bed.py` | carrocería: guardabarros y capó, cabina y puertas, caja y portalón |
 | `scripts/face.py`, `front_end.py`, `details_front.py` | frente: fascia, faros, parrilla, letras, parachoques, neblineros, ganchos |
-| `scripts/flares.py`, `details_body.py`, `details_rear.py` | salpicaderas, espejos, manillas, pisaderas, focos y cola |
-| `scripts/accessories.py` | accesorios: cabrestante, barra LED, focos de pilar, parrilla de carga, tablas de rescate, faldones |
+| `scripts/flares.py`, `details_body.py`, `details_rear.py` | salpicaderas, espejos, manillas, pisaderas, focos y cola (con la tapa del portalón) |
+| `scripts/accessories.py` | accesorios: cabrestante, barra LED, focos de pilar, parrilla de carga con torres de montaje, tablas de rescate, faldones |
 | `scripts/wheels.py`, `chassis.py`, `interior.py` | ruedas, chasis y suspensión, interior |
 | `scripts/materials.py` | materiales (pintura metalizada con barniz, vidrios, micas, LED, goma) |
 | `scripts/studio.py`, `render_final.py` | estudio blanco y de noche, cámaras y render |
