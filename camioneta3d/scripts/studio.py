@@ -18,7 +18,7 @@ WALL_Y = 9.0          # pared del fondo (la camara mira hacia +Y)
 COVE_R = 3.2
 
 
-def _mat_cyc(name, base=0.86, rough=0.36, refl_k=1.0, refl_hi=None, z_lo=3.0, z_hi=7.5):
+def _mat_cyc(name, base=0.86, rough=0.36, refl_k=1.0, refl_hi=None, z_lo=3.0, z_hi=7.5, glass_bg=None):
     """Material epoxico del ciclorama. refl_k < 1: para los rayos que NO vienen de la camara
     (reflejos y rebotes sobre el auto) el ciclorama se ve refl_k veces mas oscuro. Asi el fondo
     sale blanco en la foto, pero no lava la pintura oscura ni deja grises la goma y los plasticos
@@ -26,7 +26,12 @@ def _mat_cyc(name, base=0.86, rough=0.36, refl_k=1.0, refl_hi=None, z_lo=3.0, z_
     refl_hi: factor para la parte alta de la pared (sube suave de z_lo a z_hi). El capot, el techo
     y los vidrios miran hacia arriba y reflejan esa zona: con el mismo 0,25 el capot salia negro;
     con la pared alta clara se ven como bajo un techo de luz (los costados reflejan la parte baja
-    y conservan el contraste)."""
+    y conservan el contraste).
+    glass_bg: brillo del fondo para la camara A TRAVES de los vidrios (rayos de camara que ya
+    cruzaron una superficie transparente). La pared iluminada queda ~10 veces sobre el blanco (en
+    la foto se satura igual), pero detras de un vidrio oscuro seguia blanca: la luneta se veia
+    como una barra blanca y el parabrisas del faro como una placa. Con el blanco justo (~1,6)
+    un vidrio claro deja ver un fondo blanco y uno oscuro, gris oscuro, como en un estudio real."""
     m = bl.new_mat(name)
     b = bl.principled(m)
     bl.setp(b, base=(base, base, base), rough=rough, spec=0.5)
@@ -57,12 +62,31 @@ def _mat_cyc(name, base=0.86, rough=0.36, refl_k=1.0, refl_hi=None, z_lo=3.0, z_
         nt.links.new(lp.outputs['Is Camera Ray'], mix.inputs['Fac'])
         nt.links.new(dim.outputs[0], mix.inputs[1])
         nt.links.new(b.outputs[0], mix.inputs[2])
-        nt.links.new(mix.outputs[0], out.inputs['Surface'])
+        final = mix
+        if glass_bg is not None:
+            gt = nt.nodes.new('ShaderNodeMath')
+            gt.operation = 'GREATER_THAN'
+            gt.inputs[1].default_value = 0.5
+            nt.links.new(lp.outputs['Transparent Depth'], gt.inputs[0])
+            cam_tr = nt.nodes.new('ShaderNodeMath')
+            cam_tr.operation = 'MULTIPLY'
+            nt.links.new(lp.outputs['Is Camera Ray'], cam_tr.inputs[0])
+            nt.links.new(gt.outputs[0], cam_tr.inputs[1])
+            em = nt.nodes.new('ShaderNodeEmission')
+            em.name = 'FondoTrasVidrio'
+            em.inputs['Color'].default_value = (1.0, 1.0, 1.0, 1.0)
+            em.inputs['Strength'].default_value = glass_bg
+            thr = nt.nodes.new('ShaderNodeMixShader')
+            nt.links.new(cam_tr.outputs[0], thr.inputs['Fac'])
+            nt.links.new(mix.outputs[0], thr.inputs[1])
+            nt.links.new(em.outputs[0], thr.inputs[2])
+            final = thr
+        nt.links.new(final.outputs[0], out.inputs['Surface'])
     return m
 
 
 def cyclorama(name='Ciclorama', base=0.86, rough=0.36, width=40.0, front=-25.0, height=12.0, refl_k=1.0,
-              refl_hi=None):
+              refl_hi=None, glass_bg=None):
     """Piso (y desde front hasta la curva), curva de radio COVE_R y pared en y = WALL_Y."""
     ys = list(np.linspace(front, WALL_Y - COVE_R, 30))
     zs = [0.0] * len(ys)
@@ -79,7 +103,7 @@ def cyclorama(name='Ciclorama', base=0.86, rough=0.36, width=40.0, front=-25.0, 
     for i in range(len(xs) - 1):
         for j in range(nb - 1):
             F.append([i * nb + j, (i + 1) * nb + j, (i + 1) * nb + j + 1, i * nb + j + 1])
-    m = _mat_cyc(name + '_mat', base, rough, refl_k, refl_hi)
+    m = _mat_cyc(name + '_mat', base, rough, refl_k, refl_hi, glass_bg=glass_bg)
     ob = bl.obj_from_arrays(name, V, F, m)
     # caras hacia arriba / hacia la camara
     me = ob.data
@@ -142,11 +166,13 @@ def emitter_plane(name, center, normal_to, w, h, strength, color=(1, 1, 1), pare
 
 
 def gradient_plane(name, center, normal_to, w, h, strength, parent=None, color=(1, 1, 1), t_lo=0.0, t_hi=0.80,
-                   top_soft=0.20, power=1.6):
+                   top_soft=0.20, power=1.6, end_soft=0.0):
     """Tira suave para los reflejos: emision que crece de abajo (t_lo) hacia arriba (t_hi) con
     curva suave y se apaga suave en el borde de arriba (top_soft). Solo se ve en los reflejos
     (no ilumina difuso ni se ve en camara): en la pintura queda un degradado sin bordes duros,
-    como las tiras con difusor degradado de los estudios de autos."""
+    como las tiras con difusor degradado de los estudios de autos. end_soft: fraccion del largo en
+    que se apaga suave en cada punta (en las vistas 3/4 el reflejo llega a las puntas de la tira y
+    un corte recto se lee como una calcomania). El nodo 'TS_Fuerza' guarda la intensidad."""
     ob = emitter_plane(name, center, normal_to, w, h, strength, color=color, parent=parent)
     m = ob.active_material
     nt = m.node_tree
@@ -168,6 +194,7 @@ def gradient_plane(name, center, normal_to, w, h, strength, parent=None, color=(
     mul.operation = 'MULTIPLY'
     mul2 = nt.nodes.new('ShaderNodeMath')
     mul2.operation = 'MULTIPLY'
+    mul2.name = 'TS_Fuerza'
     mul2.inputs[1].default_value = strength
     nt.links.new(tc.outputs['Generated'], sep.inputs[0])
     nt.links.new(sep.outputs['Z'], up.inputs['Value'])
@@ -175,7 +202,39 @@ def gradient_plane(name, center, normal_to, w, h, strength, parent=None, color=(
     nt.links.new(up.outputs['Result'], pw.inputs[0])
     nt.links.new(pw.outputs[0], mul.inputs[0])
     nt.links.new(dn.outputs['Result'], mul.inputs[1])
-    nt.links.new(mul.outputs[0], mul2.inputs[0])
+    prof = mul
+    if end_soft > 0.0:
+        e0 = nt.nodes.new('ShaderNodeMapRange')
+        e0.interpolation_type = 'SMOOTHERSTEP'
+        e0.inputs['From Min'].default_value = 0.0
+        e0.inputs['From Max'].default_value = end_soft
+        e1 = nt.nodes.new('ShaderNodeMapRange')
+        e1.interpolation_type = 'SMOOTHERSTEP'
+        e1.inputs['From Min'].default_value = 1.0
+        e1.inputs['From Max'].default_value = 1.0 - end_soft
+        nt.links.new(sep.outputs['X'], e0.inputs['Value'])
+        nt.links.new(sep.outputs['X'], e1.inputs['Value'])
+        ee = nt.nodes.new('ShaderNodeMath')
+        ee.operation = 'MULTIPLY'
+        nt.links.new(e0.outputs['Result'], ee.inputs[0])
+        nt.links.new(e1.outputs['Result'], ee.inputs[1])
+        pe = nt.nodes.new('ShaderNodeMath')
+        pe.operation = 'MULTIPLY'
+        nt.links.new(mul.outputs[0], pe.inputs[0])
+        nt.links.new(ee.outputs[0], pe.inputs[1])
+        prof = pe
+    # una sola cara (hacia el auto): por detras la tira de 20 m se reflejaba en la pared negra
+    # brillante de la noche como un triangulo claro sobre el techo
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    front = nt.nodes.new('ShaderNodeMath')
+    front.operation = 'SUBTRACT'
+    front.inputs[0].default_value = 1.0
+    nt.links.new(geo.outputs['Backfacing'], front.inputs[1])
+    one = nt.nodes.new('ShaderNodeMath')
+    one.operation = 'MULTIPLY'
+    nt.links.new(prof.outputs[0], one.inputs[0])
+    nt.links.new(front.outputs[0], one.inputs[1])
+    nt.links.new(one.outputs[0], mul2.inputs[0])
     nt.links.new(mul2.outputs[0], em.inputs['Strength'])
     ob.visible_diffuse = False
     ob.visible_transmission = False
@@ -233,9 +292,10 @@ def link_only(light_ob, receivers):
     return coll
 
 
-def build_white(sc, car_objs, heading=0.0, k=1.0, strips=True, refl_k=0.25, refl_hi=0.85, front_flags=False):
+def build_white(sc, car_objs, heading=0.0, k=1.0, strips=True, refl_k=0.25, refl_hi=0.85, front_flags=False,
+                glass_bg=1.6):
     world(sc, (0.80, 0.80, 0.82), 0.22)
-    cyc = cyclorama(refl_k=refl_k, refl_hi=refl_hi)
+    cyc = cyclorama(refl_k=refl_k, refl_hi=refl_hi, glass_bg=float(os.environ.get('GLASS_BG', glass_bg)))
     tt = turntable(car_objs, heading)
     # banco cenital (fijo) con degradado suave (spread)
     area('Cenital', (0.0, 0.2, 6.2), (0.0, 0.2, 0.0), 7.5, 4.0, 5200 * k, spread=70)
@@ -257,12 +317,14 @@ def build_white(sc, car_objs, heading=0.0, k=1.0, strips=True, refl_k=0.25, refl
             # bandera negra sobre el horizonte: la mitad alta del costado refleja oscuro
             emitter_plane('Bandera%+d' % s, (0.0, s * 6.0, 2.65), (0.0, 0.0, 2.65), 16.0, 3.5, 0.0,
                           parent=tt, black=True)
-            # tira suave (degradado) para la vista de perfil: en un perfil puro las tiras duras
-            # quedaban como franjas pintadas paralelas; render_final elige cual se usa en cada toma
-            gradient_plane('TiraSuave%+d' % s, (0.0, s * 4.6, 2.05), (0.0, 0.0, 1.30), 14.0, 2.30,
+            # tira suave (degradado): las tiras duras quedaban como franjas pintadas (perfil, 3/4 y
+            # cola); render_final elige cual se usa en cada toma. 20 m con puntas suaves de 3 m: el
+            # tramo central de 14 m es el mismo del perfil aprobado y en las vistas 3/4 el reflejo
+            # se apaga suave en vez de cortarse recto.
+            gradient_plane('TiraSuave%+d' % s, (0.0, s * 4.6, 2.05), (0.0, 0.0, 1.30), 20.0, 2.30,
                            float(os.environ.get('TS_K', 90.0)) * k, parent=tt,
                            t_lo=float(os.environ.get('TS_LO', 0.62)), t_hi=float(os.environ.get('TS_HI', 0.90)),
-                           top_soft=0.12, power=float(os.environ.get('TS_P', 2.0)))
+                           top_soft=0.12, power=float(os.environ.get('TS_P', 2.0)), end_soft=0.15)
         if front_flags:     # banderas adelante y atras (oscurecen portalon y frente: apagadas)
             for s in (1, -1):
                 emitter_plane('BanderaX%+d' % s, (s * 6.5, 0.0, 1.20), (0.0, 0.0, 1.10), 4.5, 2.0, 0.0,
@@ -281,8 +343,12 @@ def build_night(sc, car_objs, heading=0.0, k=1.0):
     area('FrenteN', (0.0, -7.5, 3.4), (0.0, 0.0, 0.9), 5.0, 2.2, 420 * k, color=(0.80, 0.86, 1.0))
     for s in (1, -1):
         area('Contra%+d' % s, (s * 3.5, 6.0, 2.2), (0.0, 0.0, 1.0), 4.0, 0.4, 1500 * k, color=(0.75, 0.85, 1.0))
-        area('TiraN%+d' % s, (0.0, s * 4.6, 2.2), (0.0, 0.0, 1.1), 7.0, 0.25, 300 * k, parent=tt, diffuse=False,
-             color=(0.85, 0.9, 1.0))
+        # tira suave fria (antes un area de 7 x 0,25 m: en el heroe se leia como un sticker que
+        # terminaba en corte recto a mitad del guardabarros)
+        gradient_plane('TiraNS%+d' % s, (0.0, s * 4.6, 2.2), (0.0, 0.0, 1.1), 20.0, 1.6,
+                       float(os.environ.get('TN_K', 45.0)) * k, parent=tt, color=(0.85, 0.9, 1.0),
+                       t_lo=float(os.environ.get('TN_LO', 0.45)), t_hi=float(os.environ.get('TN_HI', 0.85)),
+                       top_soft=0.15, power=2.0, end_soft=0.15)
     # haces de los faros: dos focos dentro de los proyectores (en coordenadas del auto)
     for s in (1, -1):
         ld = bpy.data.lights.new('Haz%+d' % s, 'SPOT')

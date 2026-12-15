@@ -149,7 +149,9 @@ def build_all(lights_on=0.0, paint_color=None, clay=False):
         gl = thin_glass('Vidrio arcilla', (0.25, 0.27, 0.27))
     on = float(lights_on)
     add('paint', cl if clay else paint('Pintura', pc))
-    add('black', dk if clay else plastic_textured('Plastico negro texturado'))
+    # parachoques, salpicaderas y molduras: mas rugoso y con menos brillo (0,60 / 0,25). Con 0,50 / 0,40
+    # el parachoques trasero reflejaba el piso blanco y se leia gris medio (91-121) en la cola
+    add('black', dk if clay else plastic_textured('Plastico negro texturado', rough=0.60, spec=0.25))
     add('black_gloss', dk if clay else simple('Negro brillante', (0.008, 0.008, 0.009), rough=0.06,
                                               coat=1.0, coat_rough=0.02))
     add('glass', gl if clay else thin_glass('Vidrio', (0.80, 0.86, 0.84), pol=0.9))
@@ -173,14 +175,20 @@ def build_all(lights_on=0.0, paint_color=None, clay=False):
     add('bolt', cl if clay else simple('Pernos', (0.75, 0.75, 0.77), rough=0.22, metal=1.0))
     add('bolt_dark', dk if clay else simple('Perno zincado oscuro', (0.22, 0.22, 0.23), rough=0.38, metal=1.0))
     add('cap', dk if clay else simple('Tapa central', (0.018, 0.018, 0.019), rough=0.42, metal=0.3))
-    add('rotor', dk if clay else simple('Disco freno', (0.32, 0.32, 0.33), rough=0.30, metal=1.0, aniso=0.8))
+    # disco de acero: mas oscuro y rugoso; con 0,32 / 0,30 reflejaba el barril claro de la llanta y
+    # detras de los rayos se veia un plano casi blanco (211) que parecia un hueco
+    add('rotor', dk if clay else simple('Disco freno', (0.20, 0.20, 0.21), rough=0.40, metal=1.0, aniso=0.8))
     add('hat', dk if clay else simple('Campana disco', (0.06, 0.06, 0.06), rough=0.55, metal=0.4))
     orange = bl.srgb(ORANGE)
     add('caliper', cl if clay else simple('Caliper naranja', orange, rough=0.30, coat=0.7, coat_rough=0.05))
-    # naranjo de marca medido en la foto (#F06E30): con barniz 0,4 los ganchos salian #F87E54
-    # (claros y lavados); albedo x0,85 y barniz 0,15
-    add('orange', cl if clay else simple('Naranja', tuple(0.85 * c for c in orange), rough=0.38, coat=0.15,
-                                         coat_rough=0.1))
+    # naranjo de marca medido en la foto (#F06E30). Pintura en polvo satinada sin barniz y con poco
+    # brillo (el brillo del banco cenital lo lavaba a #F87E54: se sumaba blanco) y albedo x0,70 (de
+    # frente el relleno los iluminaba 1,5 veces de mas). Medido: ganchos dE00 0,7-2,8 en frontal,
+    # faro y heroe; "WORK" de la patente 2,8.
+    add('orange', cl if clay else simple('Naranja', tuple(0.70 * c for c in orange), rough=0.50, spec=0.15))
+    # pasador del enganche: queda en la sombra del parachoques; con el mismo x0,70 salia oscuro
+    # (dE00 7-9): albedo completo
+    add('orange_pin', cl if clay else simple('Naranja pasador', orange, rough=0.50, spec=0.15))
     # azul de las letras de la patente (#336799): la patente va muy iluminada y salia #387FBF
     add('blue', cl if clay else simple('Azul', tuple(0.62 * c for c in bl.srgb(BLUE)), rough=0.4))
     add('alu', cl if clay else simple('Aluminio', (0.86, 0.86, 0.88), rough=0.26, metal=1.0, aniso=0.6))
@@ -201,6 +209,8 @@ def build_all(lights_on=0.0, paint_color=None, clay=False):
     add('proj_glow', dk if clay else emissive_lens('Proyector', (0.035, 0.036, 0.040), (1.0, 0.97, 0.93),
                                                    30.0 * on, trans=0.0, rough=0.22))
     # letras de la parrilla: aluminio satinado (se leen claras sobre el panal negro)
-    add('letters', cl if clay else simple('Letras satinadas', (0.66, 0.67, 0.69), rough=0.30, metal=1.0,
+    # (algo de difuso, metalico 0,75: de frente, sin tiras, el aluminio 100 % metalico solo reflejaba
+    # el lado de la camara y las letras salian grises, p90 64; ahora 171)
+    add('letters', cl if clay else simple('Letras satinadas', (0.72, 0.73, 0.75), rough=0.30, metal=0.75,
                                           aniso=0.3))
     return mats, roles

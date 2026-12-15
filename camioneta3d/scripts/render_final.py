@@ -17,19 +17,32 @@ T0 = time.time()
 SHOTS = {
     # fill = fraccion del ancho del cuadro que ocupa el auto (la distancia se ajusta sola);
     # vc = altura del centro del auto en el cuadro (0 abajo, 1 arriba)
-    # strips: 'hard' (tiras finas), 'soft' (tira con degradado) u 'off'; pol: factor del reflejo de
-    # los vidrios (polarizador: en el frontal el parabrisas reflejaba el banco cenital y salia blanco)
-    'heroe': dict(heading=-128.0, obj=(0.15, 0.0, 0.92), alt=1.25, lens=45, fill=0.90, vc=0.46),
+    # strips: 'hard' (tiras finas), 'soft' (tira con degradado, la de todas las tomas: las tiras duras
+    # se leian como franjas pintadas) u 'off'; pol: factor del reflejo de los vidrios (polarizador:
+    # el parabrisas reflejaba el banco cenital y salia blanco); refl_hi: brillo de la pared alta en
+    # los reflejos (studio._mat_cyc); ts_k: factor de la tira suave
+    'heroe': dict(heading=-128.0, obj=(0.15, 0.0, 0.92), alt=1.25, lens=45, fill=0.90, vc=0.46, strips='soft'),
     # el parabrisas queda a ~56 grados de la camara (angulo de Brewster del vidrio): un polarizador
-    # real borra casi todo el reflejo del banco cenital y deja ver el interior
+    # real borra casi todo el reflejo del banco cenital y deja ver el interior. Sin tiras: de frente,
+    # cualquier tira lateral se refleja en el canto de los guardabarros como una raya blanca junto a
+    # los faros (se lee como un hueco al fondo blanco); las letras se leen igual porque su aluminio
+    # satinado tiene algo de difuso (materials.py)
     'frontal': dict(heading=-90.0, obj=(0.0, 0.0, 1.00), alt=0.95, lens=55, fill=0.82, vc=0.46, strips='off',
                     pol=0.06),
-    'trasera34': dict(heading=130.0, obj=(-0.35, 0.0, 0.95), alt=1.45, lens=45, fill=0.90, vc=0.46),
-    'perfil': dict(heading=180.0, obj=(-0.12, 0.0, 0.98), alt=1.05, lens=50, fill=0.93, vc=0.46, strips='soft'),
-    'rueda': dict(heading=-155.0, obj=(XF, TRACK_F / 2, 0.50), dist=3.2, alt=0.55, lens=55),
-    # acercamiento del frente: faro, parrilla con el nombre completo, neblinero y ganchos
-    'faro': dict(heading=-112.0, obj=(2.70, 0.52, 1.18), dist=3.30, alt=1.30, lens=55, pol=0.40),
-    'cola': dict(heading=148.0, obj=(-3.00, 0.80, 1.12), dist=3.0, alt=1.30, lens=55),
+    'trasera34': dict(heading=130.0, obj=(-0.35, 0.0, 0.95), alt=1.45, lens=45, fill=0.90, vc=0.46,
+                      strips='soft'),
+    # perfil: la tira al 70 % (al 100 % la linea de cintura quedaba blanca quemada y borraba el borde
+    # de las ventanas)
+    'perfil': dict(heading=180.0, obj=(-0.12, 0.0, 0.98), alt=1.05, lens=50, fill=0.93, vc=0.46, strips='soft',
+                   ts_k=0.7),
+    'rueda': dict(heading=-155.0, obj=(XF, TRACK_F / 2, 0.50), dist=3.2, alt=0.55, lens=55, strips='soft'),
+    # acercamiento del frente: faro, parrilla con el nombre completo, neblinero y ganchos. El costado
+    # se ve casi rasante y reflejaba la pared baja como plata (refl_k bajo, como una bandera negra
+    # al costado); la tira dura baja dibujaba dos medialunas en el guardabarros (tira suave). El
+    # parabrisas queda a ~60 grados, cerca del angulo de Brewster: polarizador como en el frontal.
+    'faro': dict(heading=-112.0, obj=(2.70, 0.52, 1.18), dist=3.30, alt=1.30, lens=55, pol=0.06,
+                 strips='soft', refl_k=0.10),
+    'cola': dict(heading=148.0, obj=(-3.00, 0.80, 1.12), dist=3.0, alt=1.30, lens=55, strips='soft'),
 }
 
 
@@ -117,17 +130,35 @@ def place_camera(sc, tt, shot, objs=None):
 
 GLASS = ('Vidrio', 'Vidrio privacidad')
 _GLASS0 = {}
+_LOOK0 = {}
 
 
-def set_shot_look(shot, pol=None):
-    """Tiras y polarizador de los vidrios segun la toma."""
+def _scaled(key, socket, factor=None, value=None):
+    """Fija un valor de nodo por toma (desde el original guardado la primera vez)."""
+    if key not in _LOOK0:
+        _LOOK0[key] = socket.default_value
+    socket.default_value = value if value is not None else _LOOK0[key] * (1.0 if factor is None else factor)
+
+
+def set_shot_look(shot, pol=None, refl_k=None, refl_hi=None, strips=None):
+    """Tiras, reflejo del ciclorama (parte baja refl_k, pared alta refl_hi) y polarizador de los
+    vidrios segun la toma. Los valores dados aqui (linea de comandos) mandan sobre los de SHOTS."""
     S = SHOTS[shot]
-    mode = S.get('strips', 'hard')
+    mode = strips or S.get('strips', 'hard')
     for ob in bpy.data.objects:
         if ob.name.startswith('TiraSuave'):
             ob.hide_render = mode != 'soft'
+            n = ob.active_material.node_tree.nodes.get('TS_Fuerza') if ob.active_material else None
+            if n is not None:
+                _scaled(('ts', ob.name), n.inputs[1], factor=S.get('ts_k', 1.0))
         elif ob.name.startswith('Tira') and not ob.name.startswith('TiraN'):
             ob.hide_render = mode != 'hard'
+    m = bpy.data.materials.get('Ciclorama_mat')
+    mr = m.node_tree.nodes.get('ReflAltura') if m is not None else None
+    if mr is not None:
+        for key, sock, cli in (('refl_hi', 'To Max', refl_hi), ('refl_k', 'To Min', refl_k)):
+            v = cli if cli is not None else S.get(key)
+            _scaled(key, mr.inputs[sock], value=v)
     pol = S.get('pol', 1.0) if pol is None else pol
     for name in GLASS:
         m = bpy.data.materials.get(name)
@@ -158,6 +189,8 @@ def main():
     ap.add_argument('--paint', default=None, help='r,g,b[,metalico[,rugosidad]] de la pintura (lineal)')
     ap.add_argument('--tag', default='')
     ap.add_argument('--pol', type=float, default=None, help='factor del reflejo de los vidrios (todas las tomas)')
+    ap.add_argument('--reflhi', type=float, default=None, help='brillo de la pared alta en los reflejos')
+    ap.add_argument('--strips', default=None, choices=('hard', 'soft', 'off'), help='tiras (todas las tomas)')
     ap.add_argument('--border', default=None, help='x0,y0,x1,y1 en pixeles (desde arriba a la izquierda): '
                                                    'renderiza solo ese recorte')
     a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
@@ -210,7 +243,7 @@ def main():
     os.makedirs(a.outdir, exist_ok=True)
     for shot in a.shots.split(','):
         cam = place_camera(sc, tt, shot, objs)
-        set_shot_look(shot, a.pol)
+        set_shot_look(shot, a.pol, a.refl, a.reflhi, a.strips)
         out = os.path.join(a.outdir, shot + ('_noche' if a.noche else '') + a.tag + '.png')
         bl.render_to(sc, out, cam)
         print('[%6.1f s] %s' % (time.time() - T0, out), flush=True)

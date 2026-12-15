@@ -205,7 +205,7 @@ def bumper_details(md, R):
         path = c + np.stack([0.022 * np.cos(ang), np.zeros_like(ang), 0.022 * np.sin(ang)], -1)
         tube(md, path[:-1], np.array([0, 1.0, 0]), np.stack([0.006 * np.cos(np.linspace(0, 6.28, 12, endpoint=False)),
                                                             0.006 * np.sin(np.linspace(0, 6.28, 12, endpoint=False))], -1),
-             R['orange'], closed_path=True)
+             R['orange_pin'], closed_path=True)
 
 
 def third_brake_light(md, R):

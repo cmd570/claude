@@ -61,7 +61,9 @@ de una caja con bordes biselados:
   (tablero, volante, asientos con ribete naranjo, consola, puertas, techo).
 
 Colores de marca: naranjo `#F06E30` (ganchos, calipers, resortes, depósitos de amortiguador,
-ribetes de los asientos) y azul `#336799` (patente). Pintura gris oscuro metalizado con barniz.
+ribetes de los asientos) y azul `#336799` (patente). Medidos en las fotos de estudio, en la parte
+iluminada de los ganchos, el pasador y el "WORK" de la patente, quedan a ΔE00 < 3 del naranjo de
+marca. Pintura gris oscuro metalizado con barniz.
 
 **Detalles cambiados respecto de la referencia:** nombre propio en parrilla y portalón, guía de luz
 diurna en "C" abierta hacia afuera y blanca, salpicaderas negras apernadas a la vista, firma de
@@ -86,18 +88,26 @@ python export_glb.py camioneta.blend camioneta.glb
 
 - **Texto de la parrilla y el portalón:** `build(text='TECHNICAL')` en `build_truck.py`.
 - **Color de la pintura:** `build(paint_color=(r, g, b))` (lineal) o `render_final.py ... --paint r,g,b`.
-- **Estudio blanco** (`studio.py`): ciclorama real, banco de luz cenital, tiras y banderas negras que
-  giran con el auto (dibujan los brillos de la pintura). El fondo sale blanco en la foto, pero en
-  los reflejos la parte baja se ve más oscura (la pintura, los neumáticos y los plásticos negros
-  conservan su color) y la parte alta clara (capó y techo se ven como bajo un techo de luz). Vista
-  Khronos PBR Neutral.
-- **Ajustes por toma** (`SHOTS` en `render_final.py`): `strips` = tiras finas (`hard`), tira con
-  degradado (`soft`, en el perfil: las tiras finas se veían como franjas pintadas) o sin tiras
-  (`off`, en el frontal); `pol` = polarizador del parabrisas (en el frontal 0,06: el vidrio queda
-  cerca del ángulo de Brewster y un polarizador real borra el reflejo del banco de luz). Como haría
-  un retocador, en el estudio los espejos no se reflejan en la pintura.
-- `--border x0,y0,x1,y1` renderiza solo un recorte de la foto (para revisar un detalle rápido) y
-  `--pol` cambia el polarizador en todas las tomas.
+- **Estudio blanco** (`studio.py`): ciclorama real, banco de luz cenital, tiras de luz con
+  degradado (de una sola cara y con puntas suaves) y banderas negras que giran con el auto: dibujan
+  los brillos de la pintura sin franjas duras. El fondo sale blanco en la foto, pero en los reflejos
+  la parte baja se ve más oscura (la pintura, los neumáticos y los plásticos negros conservan su
+  color) y la parte alta clara (capó y techo se ven como bajo un techo de luz). A través de los
+  vidrios el fondo se ve con el blanco justo: detrás de un vidrio oscuro queda gris oscuro, como en
+  un estudio real. Vista Khronos PBR Neutral.
+- **Ajustes por toma** (`SHOTS` en `render_final.py`):
+  - `strips`: tira con degradado (`soft`, en casi todas; las tiras finas `hard` se veían como
+    franjas pintadas) o sin tiras (`off`, en el frontal: de frente se reflejaban como una raya
+    blanca junto a los faros).
+  - `ts_k`: intensidad de la tira (0,7 en el perfil).
+  - `pol`: polarizador de los vidrios (0,06 en el frontal y el faro; el parabrisas queda cerca del
+    ángulo de Brewster y un polarizador real borra el reflejo del banco de luz).
+  - `refl_k`: cuánto se refleja la parte baja del estudio (0,10 en el faro, como una bandera negra
+    al costado; si no, el costado rasante se veía plateado).
+
+  Como haría un retocador, en el estudio los espejos no se reflejan en la pintura.
+- `--border x0,y0,x1,y1` renderiza solo un recorte de la foto (para revisar un detalle rápido).
+  `--pol`, `--strips`, `--refl` y `--reflhi` cambian esos ajustes en todas las tomas.
 
 ## Archivos
 
