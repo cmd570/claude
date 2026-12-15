@@ -1,0 +1,127 @@
+# Camioneta 3D — pickup doble cabina de diseño propio
+
+Modelo 3D realista de una pickup doble cabina de alto desempeño, hecho **desde cero con código**
+(Blender 5.2 + Python, render con Cycles) para piezas publicitarias de Technical Work.
+
+Tomé como referencia el diseño de una pickup de alto desempeño de 2.ª generación (2017-2020) y sus
+**medidas reales**, pero el vehículo es **original**: no lleva logos, nombres ni piezas de ninguna
+marca. En la parrilla y el portalón dice **TECHNICAL** (se cambia con un parámetro, ver abajo).
+
+## Imágenes
+
+Todas en 1080×1350 (4:5, formato de publicación de Instagram/Facebook), en `renders/`:
+
+| Estudio blanco | Noche (luces encendidas) |
+| --- | --- |
+| `estudio_heroe.jpg` — 3/4 delantero | `noche_frontal.jpg` — frente, como la foto de referencia |
+| `estudio_frontal.jpg` — frente | `noche_heroe.jpg` — 3/4 delantero |
+| `estudio_trasera34.jpg` — 3/4 trasero | `noche_faro.jpg` — faro encendido |
+| `estudio_perfil.jpg` — perfil | |
+| `estudio_rueda.jpg` — rueda y suspensión | |
+| `estudio_faro.jpg` — faro y parrilla | |
+| `estudio_cola.jpg` — foco trasero y portalón | |
+
+## Medidas (iguales a la referencia real)
+
+| Medida | Referencia (ficha técnica 2019) | Modelo |
+| --- | --- | --- |
+| Distancia entre ejes | 3708 mm | 3708 mm |
+| Largo total | 5890 mm | 5910 mm de parachoques a parachoques (5985 mm con ganchos de remolque y enganche) |
+| Ancho (en las salpicaderas) | 2192 mm | 2203 mm |
+| Ancho con espejos | 2459 mm | 2459 mm |
+| Alto | 1994 mm | 1994 mm |
+| Trocha delantera / trasera | 1877 / 1869 mm | 1877 / 1869 mm |
+| Neumáticos | LT315/70R17 (873 mm) | LT315/70R17, con la huella aplastada por el peso |
+| Llantas | 17 × 8,5" | 17 × 8,5" con aro beadlock |
+| Voladizo delantero / trasero | 942 / 1240 mm | 951 / 1251 mm (a la cara de cada parachoques) |
+| Caja: ancho interior / profundidad | 1656 / 544 mm | 1656 / 543 mm |
+| Altura de carga | 925 mm | 925 mm |
+
+## Cómo está hecho (para que no se vea "cuadrado")
+
+Seguí el método de los diseñadores de autos (superficies **Clase A**, como en Autodesk Alias), no el
+de una caja con bordes biselados:
+
+- Cada panel nace de **secciones transversales** con curvatura continua (C2), que se barren a lo
+  largo del auto. Así las **líneas de carácter** (hombro marcado a lo largo de guardabarros, puertas
+  y caja, domo del capó, salpicaderas) atrapan la luz y el ojo las sigue.
+- Los paneles son piezas separadas, con **juntas reales de 4 mm** y bordes doblados hacia adentro
+  (como la chapa estampada), así cada puerta, el capó y el portalón se leen como piezas.
+- Unos 3,6 millones de triángulos: parrilla de panal real con letras en relieve de aluminio
+  satinado (las mismas del portalón), faros con dos proyectores, guía de luz en "C" y lente; tres
+  luces ámbar en la parrilla; neblineros LED; parachoques de acero con ganchos naranjos y esquinas
+  traseras con pisaderas de goma; protector inferior de aluminio; salpicaderas apernadas; espejos
+  bicolor (tapa color carrocería y carcasa negro piano); manillas; pisaderas; limpiaparabrisas;
+  focos traseros con tres barras LED, luz de retroceso y ámbar; tercera luz de freno; cámara y
+  manilla del portalón; patente;
+  sensores de estacionamiento; enganche con pasador; neumáticos con banda de rodado y flancos
+  detallados; llantas beadlock con pernos; frenos con caliper naranjo; chasis completo
+  (largueros, suspensión delantera de doble horquilla con resortes naranjos y amortiguadores con
+  depósito, eje trasero con ballestas, cardanes, escape doble, rueda de repuesto) e interior
+  (tablero, volante, asientos con ribete naranjo, consola, puertas, techo).
+
+Colores de marca: naranjo `#F06E30` (ganchos, calipers, resortes, depósitos de amortiguador,
+ribetes de los asientos) y azul `#336799` (patente). Pintura gris oscuro metalizado con barniz.
+
+**Detalles cambiados respecto de la referencia:** nombre propio en parrilla y portalón, guía de luz
+diurna en "C" abierta hacia afuera y blanca, salpicaderas negras apernadas a la vista, firma de
+tres barras LED adelante y atrás, espejos bicolor, llantas beadlock y detalles de color de marca.
+
+## Uso
+
+Requiere Blender 5.2 (o el módulo `bpy` 5.2.3 de Python) y `numpy`, `scipy`, `triangle`, `pillow`.
+
+```bash
+cd scripts
+# armar el modelo (~1 min) -> .blend
+python build_truck.py camioneta.blend
+python build_truck.py camioneta.blend --clay          # versión arcilla para revisar formas
+# fotos en estudio blanco (las 7 tomas) a 1080x1350 con 96 muestras
+python render_final.py camioneta.blend ../renders_png heroe,frontal,trasera34,perfil,rueda,faro,cola 1080x1350 96
+# versión de noche con luces encendidas
+python render_final.py camioneta.blend ../renders_png frontal,heroe,faro 1080x1350 128 --noche --luces 1
+# exportar a .glb (visores 3D, web, otros programas)
+python export_glb.py camioneta.blend camioneta.glb
+```
+
+- **Texto de la parrilla y el portalón:** `build(text='TECHNICAL')` en `build_truck.py`.
+- **Color de la pintura:** `build(paint_color=(r, g, b))` (lineal) o `render_final.py ... --paint r,g,b`.
+- **Estudio blanco** (`studio.py`): ciclorama real, banco de luz cenital, tiras y banderas negras que
+  giran con el auto (dibujan los brillos de la pintura). El fondo sale blanco en la foto, pero en
+  los reflejos la parte baja se ve más oscura (la pintura, los neumáticos y los plásticos negros
+  conservan su color) y la parte alta clara (capó y techo se ven como bajo un techo de luz). Vista
+  Khronos PBR Neutral.
+- **Ajustes por toma** (`SHOTS` en `render_final.py`): `strips` = tiras finas (`hard`), tira con
+  degradado (`soft`, en el perfil: las tiras finas se veían como franjas pintadas) o sin tiras
+  (`off`, en el frontal); `pol` = polarizador del parabrisas (en el frontal 0,06: el vidrio queda
+  cerca del ángulo de Brewster y un polarizador real borra el reflejo del banco de luz). Como haría
+  un retocador, en el estudio los espejos no se reflejan en la pintura.
+- `--border x0,y0,x1,y1` renderiza solo un recorte de la foto (para revisar un detalle rápido) y
+  `--pol` cambia el polarizador en todas las tomas.
+
+## Archivos
+
+| Archivo | Contenido |
+| --- | --- |
+| `scripts/dims.py` | medidas reales del vehículo |
+| `scripts/geo.py` | biblioteca de superficies: secciones, superficies maestras, bordes doblados, juntas |
+| `scripts/body_front.py`, `body_cab.py`, `body_bed.py` | carrocería: guardabarros y capó, cabina y puertas, caja y portalón |
+| `scripts/face.py`, `front_end.py`, `details_front.py` | frente: fascia, faros, parrilla, letras, parachoques, neblineros, ganchos |
+| `scripts/flares.py`, `details_body.py`, `details_rear.py` | salpicaderas, espejos, manillas, pisaderas, focos y cola |
+| `scripts/wheels.py`, `chassis.py`, `interior.py` | ruedas, chasis y suspensión, interior |
+| `scripts/materials.py` | materiales (pintura metalizada con barniz, vidrios, micas, LED, goma) |
+| `scripts/studio.py`, `render_final.py` | estudio blanco y de noche, cámaras y render |
+| `scripts/export_glb.py` | exportación a glTF binario |
+
+## Fuentes de las medidas
+
+- Ford Media, *2019 Ford F-150 Raptor Technical Specifications* (PDF):
+  https://media.lincoln.com/content/dam/fordmedia/North%20America/US/product/2019/f-150/2019-ford-raptor-tech-specs.pdf
+- Catálogo F-150 2019: https://cdn.dealereprocess.org/cdn/brochures/ford/2019-f150.pdf
+- Auto123: https://www.auto123.com/en/specs/ford/f-150/ford-f-150-2019-raptor-4wd-supercrew-55
+- J.D. Power: https://www.jdpower.com/cars/2017/ford/f150/crew-cab-raptor-4wd/specs
+- Edmunds: https://www.edmunds.com/ford/f-150/2020/trims/
+- Truck Dimensions: https://truckdimensions.com/database/ford/f150-raptor-2/supercrew
+
+Las marcas citadas pertenecen a sus dueños y se usan solo como referencia de medidas; el modelo no
+reproduce logos ni elementos de marca.

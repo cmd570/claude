@@ -1,0 +1,220 @@
+"""render_final.py - fotos de estudio de la camioneta.
+
+Uso: python render_final.py <auto.blend> <carpeta> <tomas> <WxH> <muestras> [--noche] [--ev x] [--luces x]
+tomas: heroe,frontal,trasera34,perfil,rueda,faro,cola (ver SHOTS)."""
+import sys, os, math, argparse, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+import bpy
+import bl
+import studio
+from dims import *
+
+T0 = time.time()
+
+# camara en -Y mirando hacia la pared; el auto gira (rumbo en grados). 'obj' = punto del auto
+# (coordenadas propias) al que apunta la camara; 'dist' y 'alt' relativos a ese punto.
+SHOTS = {
+    # fill = fraccion del ancho del cuadro que ocupa el auto (la distancia se ajusta sola);
+    # vc = altura del centro del auto en el cuadro (0 abajo, 1 arriba)
+    # strips: 'hard' (tiras finas), 'soft' (tira con degradado) u 'off'; pol: factor del reflejo de
+    # los vidrios (polarizador: en el frontal el parabrisas reflejaba el banco cenital y salia blanco)
+    'heroe': dict(heading=-128.0, obj=(0.15, 0.0, 0.92), alt=1.25, lens=45, fill=0.90, vc=0.46),
+    # el parabrisas queda a ~56 grados de la camara (angulo de Brewster del vidrio): un polarizador
+    # real borra casi todo el reflejo del banco cenital y deja ver el interior
+    'frontal': dict(heading=-90.0, obj=(0.0, 0.0, 1.00), alt=0.95, lens=55, fill=0.82, vc=0.46, strips='off',
+                    pol=0.06),
+    'trasera34': dict(heading=130.0, obj=(-0.35, 0.0, 0.95), alt=1.45, lens=45, fill=0.90, vc=0.46),
+    'perfil': dict(heading=180.0, obj=(-0.12, 0.0, 0.98), alt=1.05, lens=50, fill=0.93, vc=0.46, strips='soft'),
+    'rueda': dict(heading=-155.0, obj=(XF, TRACK_F / 2, 0.50), dist=3.2, alt=0.55, lens=55),
+    # acercamiento del frente: faro, parrilla con el nombre completo, neblinero y ganchos
+    'faro': dict(heading=-112.0, obj=(2.70, 0.52, 1.18), dist=3.30, alt=1.30, lens=55, pol=0.40),
+    'cola': dict(heading=148.0, obj=(-3.00, 0.80, 1.12), dist=3.0, alt=1.30, lens=55),
+}
+
+
+def car_objects():
+    col = bpy.data.collections.get('Camioneta')
+    return [o for o in col.objects] if col else [o for o in bpy.data.objects if o.type == 'MESH']
+
+
+_PTS = None
+
+
+def car_points(objs, target=60000):
+    """Muestra de vertices del auto en reposo (rumbo 0), en el mundo."""
+    global _PTS
+    if _PTS is None:
+        allp = []
+        for ob in objs:
+            if ob.type != 'MESH':
+                continue
+            n = len(ob.data.vertices)
+            co = np.empty(n * 3)
+            ob.data.vertices.foreach_get('co', co)
+            M = np.array(ob.matrix_basis)
+            allp.append(co.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3])
+        P = np.vstack(allp)
+        step = max(1, len(P) // target)
+        _PTS = P[::step]
+    return _PTS
+
+
+def project(sc, cam, P):
+    """(u, v) en el cuadro (0..1, v desde abajo) de los puntos P del mundo."""
+    bpy.context.view_layer.update()
+    Mi = np.array(cam.matrix_world.inverted())
+    Pc = P @ Mi[:3, :3].T + Mi[:3, 3]
+    fr = [np.array(v) for v in cam.data.view_frame(scene=sc)]
+    d = -fr[0][2]
+    xs = Pc[:, 0] / -Pc[:, 2] * d
+    ys = Pc[:, 1] / -Pc[:, 2] * d
+    xl, xr = min(f[0] for f in fr), max(f[0] for f in fr)
+    yb, yt = min(f[1] for f in fr), max(f[1] for f in fr)
+    return (xs - xl) / (xr - xl), (ys - yb) / (yt - yb)
+
+
+def place_camera(sc, tt, shot, objs=None):
+    S = SHOTS[shot]
+    h = math.radians(S['heading'])
+    tt.rotation_euler = (0, 0, h)
+    ox, oy, oz = S['obj']
+    # punto del auto en el mundo
+    wx = ox * math.cos(h) - oy * math.sin(h)
+    wy = ox * math.sin(h) + oy * math.cos(h)
+    tgt = (wx, wy, oz)
+
+    def put(dist):
+        cam = bl.camera('Cam_' + shot, (wx, wy - dist, S['alt']), tgt, lens=S['lens'])
+        cam.data.shift_x = cam.data.shift_y = 0.0
+        return cam
+
+    if 'fill' not in S:
+        return put(S['dist'])
+    c, s_ = math.cos(h), math.sin(h)
+    P0 = car_points(objs)
+    P = np.stack([P0[:, 0] * c - P0[:, 1] * s_, P0[:, 0] * s_ + P0[:, 1] * c, P0[:, 2]], -1)
+    lo, hi = 3.0, 40.0
+    for _ in range(26):           # distancia para que el auto ocupe 'fill' del ancho
+        mid = 0.5 * (lo + hi)
+        cam = put(mid)
+        u, v = project(sc, cam, P)
+        if u.max() - u.min() > S['fill']:
+            lo = mid
+        else:
+            hi = mid
+        bpy.data.objects.remove(cam, do_unlink=True)
+    cam = put(hi)
+    u, v = project(sc, cam, P)
+    W, H = sc.render.resolution_x, sc.render.resolution_y
+    big = max(W, H)
+    cam.data.shift_x = (0.5 * (u.min() + u.max()) - 0.5) * W / big
+    cam.data.shift_y = (0.5 * (v.min() + v.max()) - S.get('vc', 0.5)) * H / big
+    print('  %s: distancia %.2f m, alto del auto %.0f %% del cuadro' % (shot, hi, 100 * (v.max() - v.min())),
+          flush=True)
+    return cam
+
+
+GLASS = ('Vidrio', 'Vidrio privacidad')
+_GLASS0 = {}
+
+
+def set_shot_look(shot, pol=None):
+    """Tiras y polarizador de los vidrios segun la toma."""
+    S = SHOTS[shot]
+    mode = S.get('strips', 'hard')
+    for ob in bpy.data.objects:
+        if ob.name.startswith('TiraSuave'):
+            ob.hide_render = mode != 'soft'
+        elif ob.name.startswith('Tira') and not ob.name.startswith('TiraN'):
+            ob.hide_render = mode != 'hard'
+    pol = S.get('pol', 1.0) if pol is None else pol
+    for name in GLASS:
+        m = bpy.data.materials.get(name)
+        if m is None:
+            continue
+        mr = next((n for n in m.node_tree.nodes if n.type == 'MAP_RANGE'), None)
+        if mr is None:
+            continue
+        if name not in _GLASS0:
+            _GLASS0[name] = (mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value)
+        lo, hi = _GLASS0[name]
+        mr.inputs['To Min'].default_value = lo * pol
+        mr.inputs['To Max'].default_value = hi * pol
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('blend')
+    ap.add_argument('outdir')
+    ap.add_argument('shots')
+    ap.add_argument('res')
+    ap.add_argument('spp', type=int)
+    ap.add_argument('--noche', action='store_true')
+    ap.add_argument('--ev', type=float, default=None)
+    ap.add_argument('--luces', type=float, default=None)
+    ap.add_argument('--k', type=float, default=1.0)
+    ap.add_argument('--refl', type=float, default=None)
+    ap.add_argument('--paint', default=None, help='r,g,b[,metalico[,rugosidad]] de la pintura (lineal)')
+    ap.add_argument('--tag', default='')
+    ap.add_argument('--pol', type=float, default=None, help='factor del reflejo de los vidrios (todas las tomas)')
+    ap.add_argument('--border', default=None, help='x0,y0,x1,y1 en pixeles (desde arriba a la izquierda): '
+                                                   'renderiza solo ese recorte')
+    a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
+    bpy.ops.wm.open_mainfile(filepath=a.blend)
+    sc = bpy.context.scene
+    objs = car_objects()
+    if a.luces is not None:
+        base = {'Guia LED': 18.0, 'Mica ambar': 12.0, 'LED': 40.0, 'LED ambar': 30.0, 'LED rojo': 25.0,
+                'Proyector': 30.0}
+        for m in bpy.data.materials:
+            if m.name in base and m.node_tree:
+                b = m.node_tree.nodes.get('Principled BSDF')
+                if b is not None:
+                    b.inputs['Emission Strength'].default_value = base[m.name] * a.luces
+    if a.paint:
+        v = [float(t) for t in a.paint.split(',')]
+        b = bpy.data.materials['Pintura'].node_tree.nodes.get('Principled BSDF')
+        b.inputs['Base Color'].default_value = (v[0], v[1], v[2], 1.0)
+        if len(v) > 3:
+            b.inputs['Metallic'].default_value = v[3]
+        if len(v) > 4:
+            b.inputs['Roughness'].default_value = v[4]
+    if a.noche:
+        tt = studio.build_night(sc, objs, 0.0, a.k)
+    else:
+        tt = studio.build_white(sc, objs, 0.0, a.k)
+        # retoque: los espejos no se reflejan en la pintura (raya en "C" en la puerta)
+        esp = bpy.data.objects.get('Espejos')
+        if esp is not None:
+            esp.visible_glossy = False
+    if a.ev is not None:
+        sc.view_settings.exposure = a.ev
+    w, h = [int(v) for v in a.res.split('x')]
+    bl.cycles(sc, samples=a.spp, res=(w, h))
+    if a.refl is not None:
+        m = bpy.data.materials.get('Ciclorama_mat')
+        mx = [n for n in m.node_tree.nodes if n.type == 'MIX_SHADER' and not n.inputs['Fac'].is_linked]
+        for n in mx:
+            n.inputs['Fac'].default_value = a.refl
+        mr = m.node_tree.nodes.get('ReflAltura')
+        if mr is not None:
+            mr.inputs['To Min'].default_value = a.refl
+    if a.border:
+        x0, y0, x1, y1 = [float(t) for t in a.border.split(',')]
+        r = sc.render
+        r.use_border = True
+        r.use_crop_to_border = True
+        r.border_min_x, r.border_max_x = x0 / w, x1 / w
+        r.border_min_y, r.border_max_y = 1.0 - y1 / h, 1.0 - y0 / h
+    os.makedirs(a.outdir, exist_ok=True)
+    for shot in a.shots.split(','):
+        cam = place_camera(sc, tt, shot, objs)
+        set_shot_look(shot, a.pol)
+        out = os.path.join(a.outdir, shot + ('_noche' if a.noche else '') + a.tag + '.png')
+        bl.render_to(sc, out, cam)
+        print('[%6.1f s] %s' % (time.time() - T0, out), flush=True)
+
+
+if __name__ == '__main__':
+    main()
