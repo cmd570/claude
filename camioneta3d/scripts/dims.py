@@ -24,7 +24,9 @@ RIM_D = 17 * 0.0254
 RIM_W = 8.5 * 0.0254
 
 X_FRONT = XF + 0.942   # punta del parachoques delantero
-X_REAR = XR - 1.240    # punta del parachoques trasero
+# linea base del parachoques trasero: su cara sale ~12 mm sobre ella (front_end.rear_bumper), asi la
+# punta queda a 1240 mm del eje trasero, como en la ficha
+X_REAR = XR - 1.240 + 0.012
 HALF_W = 2.192 / 2     # ancho en las salpicaderas
 MIRROR_HALF_W = 2.459 / 2
 ROOF_Z = 1.994

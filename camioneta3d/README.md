@@ -26,14 +26,14 @@ Todas en 1080×1350 (4:5, formato de publicación de Instagram/Facebook), en `re
 | Medida | Referencia (ficha técnica 2019) | Modelo |
 | --- | --- | --- |
 | Distancia entre ejes | 3708 mm | 3708 mm |
-| Largo total | 5890 mm | 5910 mm de parachoques a parachoques (5985 mm con ganchos de remolque y enganche) |
+| Largo total | 5890 mm | 5890 mm de parachoques a parachoques (6016 mm con el gancho del cabrestante) |
 | Ancho (en las salpicaderas) | 2192 mm | 2203 mm |
 | Ancho con espejos | 2459 mm | 2459 mm |
-| Alto | 1994 mm | 1994 mm |
+| Alto | 1994 mm | 1994 mm (2096 mm con la barra LED) |
 | Trocha delantera / trasera | 1877 / 1869 mm | 1877 / 1869 mm |
 | Neumáticos | LT315/70R17 (873 mm) | LT315/70R17, con la huella aplastada por el peso |
 | Llantas | 17 × 8,5" | 17 × 8,5" con aro beadlock |
-| Voladizo delantero / trasero | 942 / 1240 mm | 951 / 1251 mm (a la cara de cada parachoques) |
+| Voladizo delantero / trasero | 942 / 1240 mm | 942 / 1240 mm (a la cara de cada parachoques) |
 | Caja: ancho interior / profundidad | 1656 / 544 mm | 1656 / 543 mm |
 | Altura de carga | 925 mm | 925 mm |
 

@@ -351,9 +351,10 @@ def exhaust(md, R):
          0.035, pipe_mat)
     # doble cola de acero inoxidable (divisor en Y)
     for dy in (-0.045, 0.045):
-        pipe(md, [(-2.89, -0.620, 0.425), (-2.94, -0.620 + dy * 0.8, 0.425), (-2.99, -0.620 + dy, 0.425),
-                  (-3.005, -0.620 + dy, 0.425)], 0.029, pipe_mat, it=2, step=0.008)
-        c = np.array([-3.000, -0.620 + dy, 0.425])
+        # la punta queda ~14 mm detras de la cara del parachoques trasero (X_REAR - 0.012)
+        pipe(md, [(-2.89, -0.620, 0.425), (-2.94, -0.620 + dy * 0.8, 0.425), (-2.978, -0.620 + dy, 0.425),
+                  (-2.993, -0.620 + dy, 0.425)], 0.029, pipe_mat, it=2, step=0.008)
+        c = np.array([-2.988, -0.620 + dy, 0.425])
         prof = [(0.0335, 0.0), (0.0335, 0.074), (0.0395, 0.084), (0.0405, 0.090), (0.0355, 0.092),
                 (0.0330, 0.084)]
         revolve_local(md, prof, c, [-1.0, 0, 0], R['chrome'], n=28, flip=True)

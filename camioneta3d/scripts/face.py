@@ -44,6 +44,9 @@ DJ = GAP / 2 + ROLL_R  # retiro de cada panel desde la linea nominal de junta
 
 U_HL_IN = 0.625      # borde interior del faro (u)
 Z_SAMPLE_BUMPER = 0.862
+# el parachoques en "V" de la version 2 sobresale 32 mm mas adelante que su camino (punta de la V):
+# para que la punta quede en X_FRONT (voladizo real de 942 mm) el camino se retira BUMPER_BACK al centro
+BUMPER_BACK = 0.028
 
 
 def X0(z):
@@ -528,7 +531,7 @@ def bumper_path(n=420):
     u = np.linspace(-u_end, u_end, n)
     x, y, nx, ny = F.plan(u, np.full(n, Z_SAMPLE_BUMPER))
     t = sstep((np.abs(u) - 0.45) / (u_side - 0.02 - 0.45))
-    dB = 0.078 * (1 - t) - 0.012 * t
+    dB = (0.078 - BUMPER_BACK) * (1 - t) - 0.012 * t
     P = np.stack([x + dB * nx, y + dB * ny], -1)
     return P, u, u_side
 
@@ -600,7 +603,7 @@ def front_bumper(md, mat):
 
 def skid_plate(md, mat):
     """Cubrecarter de aluminio bajo el parachoques (sube hacia adelante)."""
-    x_front = X_FRONT - 0.080
+    x_front = X_FRONT - 0.080 - BUMPER_BACK
     ys = np.linspace(-0.58, 0.58, 80)
     xs = np.linspace(x_front, XF + 0.06, 56)
     X, Y = np.meshgrid(xs, ys, indexing='ij')

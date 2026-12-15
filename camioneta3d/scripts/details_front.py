@@ -498,9 +498,10 @@ def license_plate(md, mi, text='TECHNICAL WORK', w=0.360, h=0.130):
 
 
 def skid_bolts(md, mi):
-    x = X_FRONT - 0.080 - 0.030
+    x0 = X_FRONT - 0.080 - fc.BUMPER_BACK          # canto del cubrecarter (face.skid_plate)
+    x = x0 - 0.030
     for y in np.linspace(-0.50, 0.50, 7):
-        t = 0.030 / (X_FRONT - 0.080 - (XF + 0.06))
+        t = 0.030 / (x0 - (XF + 0.06))
         z = 0.500 - 0.185 * sstep(t / 0.42) - 0.004 * (1 - (y / 0.58) ** 2)
         c = np.array([x, y, z - 0.001])
         revolve_local(md, [(0.0, -0.007), (0.009, -0.0065), (0.011, -0.004), (0.011, 0.0), (0.0, 0.0)], c,
