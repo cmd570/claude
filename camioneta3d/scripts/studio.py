@@ -165,6 +165,19 @@ def emitter_plane(name, center, normal_to, w, h, strength, color=(1, 1, 1), pare
     return ob
 
 
+def no_recibe(emisores, excluidos, nombre):
+    """Light linking de Cycles: los objetos 'excluidos' no reciben luz de los 'emisores' (ni
+    directa ni en sus reflejos); todo lo demas si."""
+    coll = bpy.data.collections.get(nombre) or bpy.data.collections.new(nombre)
+    for ob in excluidos:
+        if ob.name not in coll.objects:
+            coll.objects.link(ob)
+    for co in coll.collection_objects:
+        co.light_linking.link_state = 'EXCLUDE'
+    for em in emisores:
+        em.light_linking.receiver_collection = coll
+
+
 def gradient_plane(name, center, normal_to, w, h, strength, parent=None, color=(1, 1, 1), t_lo=0.0, t_hi=0.80,
                    top_soft=0.20, power=1.6, end_soft=0.0):
     """Tira suave para los reflejos: emision que crece de abajo (t_lo) hacia arriba (t_hi) con
@@ -341,14 +354,20 @@ def build_night(sc, car_objs, heading=0.0, k=1.0):
     # luz suave desde el lado de la camara (como el alumbrado de la calle en la foto de referencia):
     # deja leer la parrilla, las letras y el parachoques negro
     area('FrenteN', (0.0, -7.5, 3.4), (0.0, 0.0, 0.9), 5.0, 2.2, 420 * k, color=(0.80, 0.86, 1.0))
+    tiras = []
     for s in (1, -1):
         area('Contra%+d' % s, (s * 3.5, 6.0, 2.2), (0.0, 0.0, 1.0), 4.0, 0.4, 1500 * k, color=(0.75, 0.85, 1.0))
         # tira suave fria (antes un area de 7 x 0,25 m: en el heroe se leia como un sticker que
         # terminaba en corte recto a mitad del guardabarros)
-        gradient_plane('TiraNS%+d' % s, (0.0, s * 4.6, 2.2), (0.0, 0.0, 1.1), 20.0, 1.6,
-                       float(os.environ.get('TN_K', 45.0)) * k, parent=tt, color=(0.85, 0.9, 1.0),
-                       t_lo=float(os.environ.get('TN_LO', 0.45)), t_hi=float(os.environ.get('TN_HI', 0.85)),
-                       top_soft=0.15, power=2.0, end_soft=0.15)
+        tiras.append(gradient_plane('TiraNS%+d' % s, (0.0, s * 4.6, 2.2), (0.0, 0.0, 1.1), 20.0, 1.6,
+                                    float(os.environ.get('TN_K', 45.0)) * k, parent=tt, color=(0.85, 0.9, 1.0),
+                                    t_lo=float(os.environ.get('TN_LO', 0.45)),
+                                    t_hi=float(os.environ.get('TN_HI', 0.85)),
+                                    top_soft=0.15, power=2.0, end_soft=0.15))
+    # las tiras de 20 m solo deben verse en el auto: la curva del ciclorama negro brillante las
+    # reflejaba como dos arcos blancos en los bordes de la toma frontal
+    if os.environ.get('TN_LL', '1') == '1':
+        no_recibe(tiras, [cyc], 'SinTirasN')
     # haces de los faros: dos focos dentro de los proyectores (en coordenadas del auto)
     for s in (1, -1):
         ld = bpy.data.lights.new('Haz%+d' % s, 'SPOT')

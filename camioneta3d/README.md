@@ -106,6 +106,10 @@ python export_glb.py camioneta.blend camioneta.glb
     al costado; si no, el costado rasante se veía plateado).
 
   Como haría un retocador, en el estudio los espejos no se reflejan en la pintura.
+- **Noche**: piso y pared negros brillantes, luz cenital, luz fría desde el lado de la cámara,
+  contraluces y dos tiras suaves de 20 m que solo se reflejan en el auto (light linking de Cycles:
+  la curva del estudio las reflejaba como dos arcos blancos en los bordes de la toma). `TN_LL=0`
+  lo desactiva.
 - `--border x0,y0,x1,y1` renderiza solo un recorte de la foto (para revisar un detalle rápido).
   `--pol`, `--strips`, `--refl` y `--reflhi` cambian esos ajustes en todas las tomas.
 
