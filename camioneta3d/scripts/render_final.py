@@ -88,7 +88,10 @@ def project(sc, cam, P):
 
 
 def place_camera(sc, tt, shot, objs=None):
-    S = SHOTS[shot]
+    S = dict(SHOTS[shot])
+    for kv in filter(None, os.environ.get('SHOT_OVR', '').split(',')):   # pruebas: SHOT_OVR=alt=0.7,lens=50
+        key, val = kv.split('=')
+        S[key] = float(val)
     h = math.radians(S['heading'])
     tt.rotation_euler = (0, 0, h)
     ox, oy, oz = S['obj']

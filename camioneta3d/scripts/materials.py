@@ -177,7 +177,9 @@ def build_all(lights_on=0.0, paint_color=None, clay=False):
     add('cap', dk if clay else simple('Tapa central', (0.018, 0.018, 0.019), rough=0.42, metal=0.3))
     # disco de acero: mas oscuro y rugoso; con 0,32 / 0,30 reflejaba el barril claro de la llanta y
     # detras de los rayos se veia un plano casi blanco (211) que parecia un hueco
-    add('rotor', dk if clay else simple('Disco freno', (0.20, 0.20, 0.21), rough=0.40, metal=1.0, aniso=0.8))
+    # disco: fundicion gris con algo de difuso (100 % metalico se veia negro dentro de la rueda: no se
+    # leia como disco); detras lleva el guardapolvo oscuro
+    add('rotor', dk if clay else simple('Disco freno', (0.30, 0.30, 0.31), rough=0.38, metal=0.7, aniso=0.5))
     add('hat', dk if clay else simple('Campana disco', (0.06, 0.06, 0.06), rough=0.55, metal=0.4))
     orange = bl.srgb(ORANGE)
     add('caliper', cl if clay else simple('Caliper naranja', orange, rough=0.30, coat=0.7, coat_rough=0.05))

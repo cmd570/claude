@@ -321,6 +321,7 @@ def build_white(sc, car_objs, heading=0.0, k=1.0, strips=True, refl_k=0.25, refl
     area('Relleno', (0.0, -9.0, 2.2), (0.0, 0.0, 0.9), 6.0, 3.0, 1300 * k, glossy=False)
     # tiras y banderas atadas a la tornamesa (en coordenadas del auto). Largas (14-16 m) para que
     # tambien se reflejen en los costados en las vistas 3/4 (el reflejo cae 5-7 m hacia atras).
+    suaves = []
     if strips:
         for s in (1, -1):
             area('Tira%+d' % s, (0.0, s * 4.6, 2.30), (0.0, 0.0, 1.10), 14.0, 0.30, 1100 * k, parent=tt,
@@ -334,10 +335,16 @@ def build_white(sc, car_objs, heading=0.0, k=1.0, strips=True, refl_k=0.25, refl
             # cola); render_final elige cual se usa en cada toma. 20 m con puntas suaves de 3 m: el
             # tramo central de 14 m es el mismo del perfil aprobado y en las vistas 3/4 el reflejo
             # se apaga suave en vez de cortarse recto.
-            gradient_plane('TiraSuave%+d' % s, (0.0, s * 4.6, 2.05), (0.0, 0.0, 1.30), 20.0, 2.30,
-                           float(os.environ.get('TS_K', 90.0)) * k, parent=tt,
-                           t_lo=float(os.environ.get('TS_LO', 0.62)), t_hi=float(os.environ.get('TS_HI', 0.90)),
-                           top_soft=0.12, power=float(os.environ.get('TS_P', 2.0)), end_soft=0.15)
+            suaves.append(gradient_plane('TiraSuave%+d' % s, (0.0, s * 4.6, 2.05), (0.0, 0.0, 1.30), 20.0, 2.30,
+                                         float(os.environ.get('TS_K', 90.0)) * k, parent=tt,
+                                         t_lo=float(os.environ.get('TS_LO', 0.62)),
+                                         t_hi=float(os.environ.get('TS_HI', 0.90)),
+                                         top_soft=0.12, power=float(os.environ.get('TS_P', 2.0)), end_soft=0.15))
+        # los vidrios no reflejan las tiras suaves (como con un polarizador): en el heroe la mica del faro
+        # se veia empañada y en el perfil y la trasera 3/4 la base de las ventanas quedaba con un velo
+        excl = [o for o in car_objs if o.name in os.environ.get('TS_EXCL', 'Vidrios').split(',')]
+        if excl:
+            no_recibe(suaves, excl, 'SinTirasSuaves')
         if front_flags:     # banderas adelante y atras (oscurecen portalon y frente: apagadas)
             for s in (1, -1):
                 emitter_plane('BanderaX%+d' % s, (s * 6.5, 0.0, 1.20), (0.0, 0.0, 1.10), 4.5, 2.0, 0.0,

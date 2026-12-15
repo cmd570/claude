@@ -55,7 +55,7 @@ de una caja con bordes biselados:
   focos traseros con tres barras LED, luz de retroceso y ámbar; tercera luz de freno; cámara y
   manilla del portalón; patente;
   sensores de estacionamiento; enganche con pasador; neumáticos con banda de rodado y flancos
-  detallados; llantas beadlock con pernos; frenos con caliper naranjo; chasis completo
+  detallados; llantas beadlock con pernos; frenos con disco, caliper naranjo y guardapolvo; chasis completo
   (largueros, suspensión delantera de doble horquilla con resortes naranjos y amortiguadores con
   depósito, eje trasero con ballestas, cardanes, escape doble, rueda de repuesto) e interior
   (tablero, volante, asientos con ribete naranjo, consola, puertas, techo).
@@ -80,8 +80,10 @@ python build_truck.py camioneta.blend
 python build_truck.py camioneta.blend --clay          # versión arcilla para revisar formas
 # fotos en estudio blanco (las 7 tomas) a 1080x1350 con 96 muestras
 python render_final.py camioneta.blend ../renders_png heroe,frontal,trasera34,perfil,rueda,faro,cola 1080x1350 96
-# versión de noche con luces encendidas
-python render_final.py camioneta.blend ../renders_png frontal,heroe,faro 1080x1350 128 --noche --luces 1
+# versión de noche con luces encendidas (el faro con 512 muestras: la cabina queda en penumbra y
+# con 128 el eliminador de ruido dejaba una textura de laberinto sobre los asientos)
+python render_final.py camioneta.blend ../renders_png frontal,heroe 1080x1350 128 --noche --luces 1
+python render_final.py camioneta.blend ../renders_png faro 1080x1350 512 --noche --luces 1
 # exportar a .glb (visores 3D, web, otros programas)
 python export_glb.py camioneta.blend camioneta.glb
 ```
@@ -94,7 +96,9 @@ python export_glb.py camioneta.blend camioneta.glb
   la parte baja se ve más oscura (la pintura, los neumáticos y los plásticos negros conservan su
   color) y la parte alta clara (capó y techo se ven como bajo un techo de luz). A través de los
   vidrios el fondo se ve con el blanco justo: detrás de un vidrio oscuro queda gris oscuro, como en
-  un estudio real. Vista Khronos PBR Neutral.
+  un estudio real. Los vidrios y las micas de los faros no reflejan las tiras suaves (como con un
+  polarizador; `TS_EXCL=` lo desactiva): la mica del faro se veía empañada y la base de las
+  ventanas, con un velo. Vista Khronos PBR Neutral.
 - **Ajustes por toma** (`SHOTS` en `render_final.py`):
   - `strips`: tira con degradado (`soft`, en casi todas; las tiras finas `hard` se veían como
     franjas pintadas) o sin tiras (`off`, en el frontal: de frente se reflejaban como una raya

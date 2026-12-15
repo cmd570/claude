@@ -357,6 +357,17 @@ def wheel_mesh(mats, rot=0.0):
         m = len(ring)
         Fc = [[i, (i + 1) % m, m] for i in range(m)]
         md.add(Vc, Fc, None, mats['caliper'])
+    # guardapolvo: chapa estampada detras del disco, con pestaña hacia el disco y un recorte para el
+    # caliper. Sin ella, entre el disco y el barril se veia el piso blanco del estudio por debajo del
+    # auto (en la toma de la rueda parecia un hueco que atravesaba la llanta).
+    prof = resample_polyline(np.array([(0.084, -0.090), (0.120, -0.090), (0.155, -0.087), (0.190, -0.084),
+                                       (0.200, -0.080), (0.203, -0.072), (0.203, -0.062)]), 24)
+    th = np.linspace(np.radians(-12.0), np.radians(272.0), 96)
+    V = np.array([[[p[0] * np.sin(a), p[1], p[0] * np.cos(a)] for p in prof] for a in th])
+    N = grid_normals(V)
+    F = grid_faces(len(th), len(prof))
+    F = orient_grid_faces(V.reshape(-1, 3), N.reshape(-1, 3), F)
+    md.add(V.reshape(-1, 3), F, N.reshape(-1, 3), mats['hub'])
     # maza / mangueta detras
     revolve(md, [(0.0, -0.075), (0.070, -0.075), (0.075, -0.110), (0.080, -0.160), (0.0, -0.160)],
             [0, 0.005, 0.01, 0, 0], mats['hub'])
