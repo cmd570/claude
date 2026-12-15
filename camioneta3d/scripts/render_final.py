@@ -21,7 +21,8 @@ SHOTS = {
     # se leian como franjas pintadas) u 'off'; pol: factor del reflejo de los vidrios (polarizador:
     # el parabrisas reflejaba el banco cenital y salia blanco); refl_hi: brillo de la pared alta en
     # los reflejos (studio._mat_cyc); ts_k: factor de la tira suave
-    'heroe': dict(heading=-128.0, obj=(0.15, 0.0, 0.92), alt=1.25, lens=45, fill=0.90, vc=0.46, strips='soft'),
+    'heroe': dict(heading=-128.0, obj=(0.15, 0.0, 0.92), alt=1.25, lens=45, fill=0.90, vc=0.46, strips='soft',
+                  ts_excl='Vidrios,Luces'),
     # el parabrisas queda a ~56 grados de la camara (angulo de Brewster del vidrio): un polarizador
     # real borra casi todo el reflejo del banco cenital y deja ver el interior. Sin tiras: de frente,
     # cualquier tira lateral se refleja en el canto de los guardabarros como una raya blanca junto a
@@ -162,6 +163,21 @@ def set_shot_look(shot, pol=None, refl_k=None, refl_hi=None, strips=None):
         for key, sock, cli in (('refl_hi', 'To Max', refl_hi), ('refl_k', 'To Min', refl_k)):
             v = cli if cli is not None else S.get(key)
             _scaled(key, mr.inputs[sock], value=v)
+    # objetos que no reflejan las tiras suaves (light linking): por omision los vidrios; en el heroe
+    # tambien las luces (el fondo negro brillante del faro cercano reflejaba la tira y quedaba gris
+    # claro, distinto del otro faro)
+    coll = bpy.data.collections.get('SinTirasSuaves')
+    if coll is not None:
+        want = set(S.get('ts_excl', os.environ.get('TS_EXCL', 'Vidrios')).split(','))
+        for ob in list(coll.objects):
+            if ob.name not in want:
+                coll.objects.unlink(ob)
+        for name in want:
+            ob = bpy.data.objects.get(name)
+            if ob is not None and ob.name not in coll.objects:
+                coll.objects.link(ob)
+        for co in coll.collection_objects:
+            co.light_linking.link_state = 'EXCLUDE'
     pol = S.get('pol', 1.0) if pol is None else pol
     for name in GLASS:
         m = bpy.data.materials.get(name)
@@ -194,6 +210,8 @@ def main():
     ap.add_argument('--pol', type=float, default=None, help='factor del reflejo de los vidrios (todas las tomas)')
     ap.add_argument('--reflhi', type=float, default=None, help='brillo de la pared alta en los reflejos')
     ap.add_argument('--strips', default=None, choices=('hard', 'soft', 'off'), help='tiras (todas las tomas)')
+    ap.add_argument('--umbral', type=float, default=None,
+                    help='umbral del muestreo adaptativo (0,01 por omision)')
     ap.add_argument('--border', default=None, help='x0,y0,x1,y1 en pixeles (desde arriba a la izquierda): '
                                                    'renderiza solo ese recorte')
     a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
@@ -228,6 +246,8 @@ def main():
         sc.view_settings.exposure = a.ev
     w, h = [int(v) for v in a.res.split('x')]
     bl.cycles(sc, samples=a.spp, res=(w, h))
+    if a.umbral is not None:      # muestreo adaptativo: mas bajo = mas muestras en zonas oscuras
+        sc.cycles.adaptive_threshold = a.umbral
     if a.refl is not None:
         m = bpy.data.materials.get('Ciclorama_mat')
         mx = [n for n in m.node_tree.nodes if n.type == 'MIX_SHADER' and not n.inputs['Fac'].is_linked]

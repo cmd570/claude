@@ -106,6 +106,8 @@ python export_glb.py camioneta.blend camioneta.glb
   - `ts_k`: intensidad de la tira (0,7 en el perfil).
   - `pol`: polarizador de los vidrios (0,06 en el frontal y el faro; el parabrisas queda cerca del
     ángulo de Brewster y un polarizador real borra el reflejo del banco de luz).
+  - `ts_excl`: objetos que no reflejan las tiras suaves (por omisión `Vidrios`; en el héroe también
+    `Luces`, para que el faro cercano conserve su fondo negro como el otro).
   - `refl_k`: cuánto se refleja la parte baja del estudio (0,10 en el faro, como una bandera negra
     al costado; si no, el costado rasante se veía plateado).
 

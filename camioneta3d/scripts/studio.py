@@ -374,7 +374,8 @@ def build_night(sc, car_objs, heading=0.0, k=1.0):
     # las tiras de 20 m solo deben verse en el auto: la curva del ciclorama negro brillante las
     # reflejaba como dos arcos blancos en los bordes de la toma frontal
     if os.environ.get('TN_LL', '1') == '1':
-        no_recibe(tiras, [cyc], 'SinTirasN')
+        no_recibe(tiras, [cyc] + [o for o in car_objs if o.name in os.environ.get('TN_EXCL', '').split(',')],
+                  'SinTirasN')
     # haces de los faros: dos focos dentro de los proyectores (en coordenadas del auto)
     for s in (1, -1):
         ld = bpy.data.lights.new('Haz%+d' % s, 'SPOT')
