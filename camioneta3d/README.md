@@ -86,6 +86,9 @@ python render_final.py camioneta.blend ../renders_png frontal,heroe 1080x1350 12
 python render_final.py camioneta.blend ../renders_png faro 1080x1350 512 --noche --luces 1
 # exportar a .glb (visores 3D, web, otros programas)
 python export_glb.py camioneta.blend camioneta.glb
+# escenas listas para abrir en Blender y renderizar con F12 (no renderiza; la carpeta "-" no se usa)
+python render_final.py camioneta.blend - heroe 1080x1350 96 --guardar camioneta_estudio_blanco.blend
+python render_final.py camioneta.blend - heroe 1080x1350 128 --noche --luces 1 --guardar camioneta_noche.blend
 ```
 
 - **Texto de la parrilla y el portalón:** `build(text='TECHNICAL')` en `build_truck.py`.
@@ -118,6 +121,22 @@ python export_glb.py camioneta.blend camioneta.glb
   lo desactiva.
 - `--border x0,y0,x1,y1` renderiza solo un recorte de la foto (para revisar un detalle rápido).
   `--pol`, `--strips`, `--refl` y `--reflhi` cambian esos ajustes en todas las tomas.
+
+## Abrir en Blender
+
+Los `.blend` y el `.glb` no se guardan en el repositorio (pesan 58-70 MB): se arman con los comandos
+de arriba.
+
+- **Escenas listas** (`--guardar`): el auto con el estudio, las luces, la cámara de la toma héroe y
+  los mismos ajustes de las imágenes finales. Se abren en Blender 5.2 o más nuevo y se renderizan
+  con **F12**; la foto se guarda con *Image > Save As*.
+  - **Tarjeta de video:** *Edit > Preferences > System > Cycles Render Devices > OptiX*, y marcar la
+    tarjeta. La escena ya viene en GPU; sin tarjeta configurada, Cycles usa el procesador.
+  - **Otro ángulo:** el auto, las tiras de luz y las banderas van sobre el objeto `Tornamesa`.
+    Girarlo (tecla R, luego Z y los grados) muestra otro lado del auto con la misma luz. Las tomas de
+    las fotos finales tienen ajustes propios: se arman con `render_final.py`, cambiando `heroe` por
+    `frontal`, `perfil`, etc.
+- **`.glb`**: solo el auto, en glTF binario, para visores 3D, la web u otros programas.
 
 ## Archivos
 

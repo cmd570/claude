@@ -193,6 +193,18 @@ def set_shot_look(shot, pol=None, refl_k=None, refl_hi=None, strips=None):
         mr.inputs['To Max'].default_value = hi * pol
 
 
+def guardar_escena(sc, ruta, nombre):
+    """Guarda la escena armada (auto, estudio, luces, camara y ajustes de la toma) lista para abrirla
+    en Blender y renderizar con F12. Dispositivo GPU: en un PC con tarjeta (Preferencias > Sistema >
+    Cycles Render Devices: OptiX o CUDA) renderiza en ella; sin tarjeta configurada, Cycles usa la CPU."""
+    sc.cycles.device = 'GPU'
+    sc.render.filepath = '//' + nombre          # la imagen queda junto al .blend
+    sc.render.image_settings.file_format = 'PNG'
+    bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+    bpy.ops.file.pack_all()                     # todo dentro del archivo (hoy no usa imagenes externas)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(ruta), compress=True, relative_remap=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('blend')
@@ -214,6 +226,9 @@ def main():
                     help='umbral del muestreo adaptativo (0,01 por omision)')
     ap.add_argument('--border', default=None, help='x0,y0,x1,y1 en pixeles (desde arriba a la izquierda): '
                                                    'renderiza solo ese recorte')
+    ap.add_argument('--guardar', default=None, metavar='ESCENA.blend',
+                    help='no renderiza: guarda la escena de la primera toma (estudio, luces, camara y ajustes) '
+                         'lista para abrir en Blender y renderizar con F12; la carpeta no se usa')
     a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
     bpy.ops.wm.open_mainfile(filepath=a.blend)
     sc = bpy.context.scene
@@ -263,6 +278,13 @@ def main():
         r.use_crop_to_border = True
         r.border_min_x, r.border_max_x = x0 / w, x1 / w
         r.border_min_y, r.border_max_y = 1.0 - y1 / h, 1.0 - y0 / h
+    if a.guardar:
+        shot = a.shots.split(',')[0]
+        sc.camera = place_camera(sc, tt, shot, objs)
+        set_shot_look(shot, a.pol, a.refl, a.reflhi, a.strips)
+        guardar_escena(sc, a.guardar, shot + ('_noche' if a.noche else '') + a.tag)
+        print('[%6.1f s] escena guardada: %s' % (time.time() - T0, a.guardar), flush=True)
+        return
     os.makedirs(a.outdir, exist_ok=True)
     for shot in a.shots.split(','):
         cam = place_camera(sc, tt, shot, objs)
