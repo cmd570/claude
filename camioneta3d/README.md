@@ -154,8 +154,10 @@ python render_final.py camioneta.blend - heroe 1080x1350 128 --noche --luces 1 -
   - `pol`: polarizador de los vidrios (0,06 en el frontal y el faro; el parabrisas queda cerca del
     ángulo de Brewster y un polarizador real borra el reflejo del banco de luz).
   - `ts_excl`: objetos que no reflejan las tiras suaves (por omisión `Vidrios`; en el héroe también
-    `Luces`, para que el faro cercano conserve su fondo negro como el otro, y `Accesorios`, para que
-    la mica de la barra LED no se vea lavada).
+    `Luces`, para que el faro cercano conserve su fondo negro como el otro, y `Accesorios` en el héroe
+    y el faro, para que la mica de la barra LED no se vea lavada).
+  - El acercamiento del faro usa un teleobjetivo de 85 mm desde 5,7 m: con 55 mm la punta del ojo
+    lejano entraba por el borde del cuadro como una cuña blanca.
   - `cen_excl`: objetos que no reflejan el banco de luz cenital (`Carroceria` en el frontal y el
     perfil: de frente la nariz curva del capó lo reflejaba entero como una franja blanca, y de perfil
     el canto del capó y el techo se fundían con el fondo).

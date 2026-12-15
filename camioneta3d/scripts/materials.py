@@ -198,8 +198,10 @@ def build_all(lights_on=0.0, paint_color=None, clay=False):
     # pasador del enganche: queda en la sombra del parachoques; con el mismo x0,70 salia oscuro
     # (dE00 7-9): albedo completo
     add('orange_pin', cl if clay else simple('Naranja pasador', orange, rough=0.50, spec=0.15))
-    # azul de las letras de la patente (#336799): la patente va muy iluminada y salia #387FBF
-    add('blue', cl if clay else simple('Azul', tuple(0.62 * c for c in bl.srgb(BLUE)), rough=0.4))
+    # azul de las letras de la patente (#336799): la patente va muy iluminada y salia #387FBF. Con poco
+    # brillo (spec 0,1): la patente delantera se inclina con el parachoques (~10 grados hacia arriba) y el
+    # brillo de las luces de arriba lavaba el azul a gris (de noche dE00 17; asi 2,3)
+    add('blue', cl if clay else simple('Azul', tuple(0.62 * c for c in bl.srgb(BLUE)), rough=0.4, spec=0.10))
     add('alu', cl if clay else simple('Aluminio', (0.86, 0.86, 0.88), rough=0.26, metal=1.0, aniso=0.6))
     add('plate', cl if clay else simple('Patente', (0.82, 0.82, 0.80), rough=0.35, coat=0.5))
     add('hub', dk if clay else simple('Maza', (0.04, 0.04, 0.04), rough=0.5, metal=0.5))

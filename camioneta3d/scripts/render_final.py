@@ -48,9 +48,12 @@ SHOTS = {
     # se ve casi rasante y reflejaba la pared baja como plata (refl_k bajo, como una bandera negra
     # al costado); la tira dura baja dibujaba dos medialunas en el guardabarros (tira suave). El
     # parabrisas queda a ~60 grados, cerca del angulo de Brewster: polarizador como en el frontal.
-    # (a 3,30 m el gancho de arrastre lejano quedaba cortado por el borde izquierdo)
-    'faro': dict(heading=-112.0, obj=(2.70, 0.52, 1.18), dist=3.55, alt=1.30, lens=55, pol=0.06,
-                 strips='soft', refl_k=0.10),
+    # Teleobjetivo de 85 mm desde 5,7 m y rumbo -102: la punta del ojo lejano queda 13 px fuera del cuadro
+    # (con 55 mm entraba por el borde izquierdo como una cuna blanca), el gancho lejano, el foco del pilar
+    # lejano y el espejo cercano quedan enteros; el espejo lejano se corta en el borde, como la rueda.
+    # Los accesorios no reflejan la tira suave (la punta de la barra LED salia lavada)
+    'faro': dict(heading=-102.0, obj=(2.70, 0.49, 1.18), dist=5.72, alt=1.30, lens=85, pol=0.06,
+                 strips='soft', refl_k=0.10, ts_excl='Vidrios,Accesorios'),
     'cola': dict(heading=148.0, obj=(-3.00, 0.80, 1.12), dist=3.0, alt=1.30, lens=55, strips='soft'),
 }
 

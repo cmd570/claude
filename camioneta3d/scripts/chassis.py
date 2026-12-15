@@ -165,7 +165,9 @@ def underbody(md, R):
 # ---------------------------------------------------------------------------
 # largueros y travesanos
 # ---------------------------------------------------------------------------
-RAIL_PTS = np.array([(2.62, 0.420, 0.520), (2.25, 0.420, 0.520), (1.40, 0.440, 0.470), (0.90, 0.495, 0.418),
+# la punta de los largueros queda dentro del parachoques: con el parachoques 28 mm mas atras (voladizo de
+# 942 mm) la esquina de abajo, en x 2,62, asomaba bajo el cubrecarter (se veia flotando en el perfil)
+RAIL_PTS = np.array([(2.55, 0.420, 0.520), (2.25, 0.420, 0.520), (1.40, 0.440, 0.470), (0.90, 0.495, 0.418),
                      (-1.05, 0.500, 0.418), (-1.42, 0.515, 0.480), (-1.62, 0.520, 0.660), (-2.15, 0.520, 0.700),
                      (-2.42, 0.520, 0.700), (-3.02, 0.520, 0.700)])
 
